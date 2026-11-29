@@ -38,12 +38,14 @@ import item_carousel_3d from "./items/carousel-3d.ts"
 import item_cassette_player from "./items/cassette-player.ts"
 import item_changelog_01 from "./items/changelog-01.ts"
 import item_chat_thread from "./items/chat-thread.ts"
+import item_circular_text from "./items/circular-text.ts"
 import item_claw_machine from "./items/claw-machine.ts"
 import item_coffee_order_dial from "./items/coffee-order-dial.ts"
 import item_coin_flip from "./items/coin-flip.ts"
 import item_combobox from "./items/combobox.ts"
 import item_compass from "./items/compass.ts"
 import item_compose_refs from "./items/compose-refs.ts"
+import item_confetti_burst from "./items/confetti-burst.ts"
 import item_contact_01 from "./items/contact-01.ts"
 import item_copy_button from "./items/copy-button.ts"
 import item_corkboard from "./items/corkboard.ts"
@@ -56,6 +58,7 @@ import item_cta_03 from "./items/cta-03.ts"
 import item_cta_04 from "./items/cta-04.ts"
 import item_cta_05 from "./items/cta-05.ts"
 import item_cube_3d from "./items/cube-3d.ts"
+import item_custom_cursor from "./items/custom-cursor.ts"
 import item_dartboard from "./items/dartboard.ts"
 import item_data_table from "./items/data-table.ts"
 import item_date_range_picker from "./items/date-range-picker.ts"
@@ -122,6 +125,7 @@ import item_hero_11 from "./items/hero-11.ts"
 import item_hero_12 from "./items/hero-12.ts"
 import item_hero_13 from "./items/hero-13.ts"
 import item_holo_card from "./items/holo-card.ts"
+import item_horizontal_scroll_gallery from "./items/horizontal-scroll-gallery.ts"
 import item_hourglass from "./items/hourglass.ts"
 import item_image_compare from "./items/image-compare.ts"
 import item_image_parallax from "./items/image-parallax.ts"
@@ -245,6 +249,7 @@ import item_spinner from "./items/spinner.ts"
 import item_spirit_level from "./items/spirit-level.ts"
 import item_split_flap from "./items/split-flap.ts"
 import item_spotlight_card from "./items/spotlight-card.ts"
+import item_stacking_cards from "./items/stacking-cards.ts"
 import item_stats_01 from "./items/stats-01.ts"
 import item_stats_02 from "./items/stats-02.ts"
 import item_status_dot from "./items/status-dot.ts"
@@ -278,6 +283,7 @@ import item_use_pointer_position from "./items/use-pointer-position.ts"
 import item_use_scene_state from "./items/use-scene-state.ts"
 import item_vault_unlock_01 from "./items/vault-unlock-01.ts"
 import item_vending_pricing_01 from "./items/vending-pricing-01.ts"
+import item_video_text from "./items/video-text.ts"
 import item_vinyl_player from "./items/vinyl-player.ts"
 import item_volume_knob from "./items/volume-knob.ts"
 import item_wall_calendar from "./items/wall-calendar.ts"
@@ -330,12 +336,14 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_cassette_player,
   item_changelog_01,
   item_chat_thread,
+  item_circular_text,
   item_claw_machine,
   item_coffee_order_dial,
   item_coin_flip,
   item_combobox,
   item_compass,
   item_compose_refs,
+  item_confetti_burst,
   item_contact_01,
   item_copy_button,
   item_corkboard,
@@ -348,6 +356,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_cta_04,
   item_cta_05,
   item_cube_3d,
+  item_custom_cursor,
   item_dartboard,
   item_data_table,
   item_date_range_picker,
@@ -414,6 +423,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_hero_12,
   item_hero_13,
   item_holo_card,
+  item_horizontal_scroll_gallery,
   item_hourglass,
   item_image_compare,
   item_image_parallax,
@@ -537,6 +547,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_spirit_level,
   item_split_flap,
   item_spotlight_card,
+  item_stacking_cards,
   item_stats_01,
   item_stats_02,
   item_status_dot,
@@ -570,6 +581,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_use_scene_state,
   item_vault_unlock_01,
   item_vending_pricing_01,
+  item_video_text,
   item_vinyl_player,
   item_volume_knob,
   item_wall_calendar,
