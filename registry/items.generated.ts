@@ -239,6 +239,7 @@ import item_scroll_progress from "./items/scroll-progress.ts"
 import item_segmented_control from "./items/segmented-control.ts"
 import item_service_bell from "./items/service-bell.ts"
 import item_shimmer_button from "./items/shimmer-button.ts"
+import item_shop_dashboard from "./items/shop-dashboard.ts"
 import item_showreel_player from "./items/showreel-player.ts"
 import item_signature_pad from "./items/signature-pad.ts"
 import item_size_guide_01 from "./items/size-guide-01.ts"
@@ -544,6 +545,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_segmented_control,
   item_service_bell,
   item_shimmer_button,
+  item_shop_dashboard,
   item_showreel_player,
   item_signature_pad,
   item_size_guide_01,

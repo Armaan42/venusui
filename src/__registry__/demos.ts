@@ -241,6 +241,7 @@ export const demos: Record<string, DemoLoader> = {
   "segmented-control": () => import("@/registry/default/examples/segmented-control-demo"),
   "service-bell": () => import("@/registry/default/examples/service-bell-demo"),
   "shimmer-button": () => import("@/registry/default/examples/shimmer-button-demo"),
+  "shop-dashboard": () => import("@/registry/default/examples/shop-dashboard-demo"),
   "showreel-player": () => import("@/registry/default/examples/showreel-player-demo"),
   "signature-pad": () => import("@/registry/default/examples/signature-pad-demo"),
   "size-guide-01": () => import("@/registry/default/examples/size-guide-01-demo"),

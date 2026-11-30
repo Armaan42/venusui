@@ -140,6 +140,9 @@
   --ml-paper-ink: oklch(0.18 0.012 50);
   --saas-primary: oklch(0.511 0.262 276.966);
   --saas-accent: oklch(0.596 0.145 163.225);
+  --shop-accent: oklch(0.5 0.11 160);
+  --shop-earlier: oklch(0.6 0.01 260);
+  --shop-second: #c2410c;
 }
 .dark {
   --agency-accent: oklch(0.56 0.22 290);
@@ -160,6 +163,9 @@
   --ml-paper-ink: oklch(0.18 0.012 50);
   --saas-primary: oklch(0.673 0.182 276.935);
   --saas-accent: oklch(0.765 0.177 163.223);
+  --shop-accent: oklch(0.7 0.13 160);
+  --shop-earlier: oklch(0.62 0.01 260);
+  --shop-second: #e76624;
 }
 @keyframes agency-bob {
   0%, 100% {
