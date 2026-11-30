@@ -6,7 +6,7 @@ export default defineItem({
   title: "Audio Waveform Player",
   description:
     "An audio player whose waveform is the seek bar: click or drag to jump, read times on hover, change the speed, and only one plays at a time.",
-  version: "0.1.0",
+  version: "0.1.1",
   releasedAt: "2026-11-30",
   categories: ["interactive", "data-display"],
   dependencies: ["lucide-react"],

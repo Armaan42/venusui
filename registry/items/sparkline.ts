@@ -5,7 +5,7 @@ export default defineItem({
   type: "registry:ui",
   title: "Sparkline",
   description: "A small line chart with no axes for a trend beside a number, with the latest value marked and a readout on hover.",
-  version: "0.1.0",
+  version: "0.1.1",
   releasedAt: "2026-11-30",
   categories: ["charts", "data-display"],
   files: [{ path: "registry/default/ui/sparkline.tsx", type: "registry:ui" }],

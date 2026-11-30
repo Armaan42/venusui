@@ -43,11 +43,12 @@ function Sparkline({
 
   const min = Math.min(...data)
   const max = Math.max(...data)
-  const span = max - min || 1
+  const span = max - min
   // Points in a 100 × 100 box with a little headroom, so the line never touches the edge.
   const points = data.map((value, i) => ({
     x: data.length > 1 ? (i / (data.length - 1)) * 100 : 50,
-    y: 8 + (1 - (value - min) / span) * 84,
+    // With nothing to compare, the line runs through the middle.
+    y: span ? 8 + (1 - (value - min) / span) * 84 : 50,
   }))
   const line = points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ")
   const area = `${line} L100 100 L0 100 Z`
