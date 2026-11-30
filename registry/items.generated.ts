@@ -11,7 +11,9 @@ import item_announcement_bar from "./items/announcement-bar.ts"
 import item_approvals_01 from "./items/approvals-01.ts"
 import item_aquarium from "./items/aquarium.ts"
 import item_arc_globe from "./items/arc-globe.ts"
+import item_area_chart from "./items/area-chart.ts"
 import item_artist_01 from "./items/artist-01.ts"
+import item_audio_waveform from "./items/audio-waveform.ts"
 import item_aurora_background from "./items/aurora-background.ts"
 import item_avatar_stack from "./items/avatar-stack.ts"
 import item_background_beams from "./items/background-beams.ts"
@@ -43,10 +45,12 @@ import item_claw_machine from "./items/claw-machine.ts"
 import item_coffee_order_dial from "./items/coffee-order-dial.ts"
 import item_coin_flip from "./items/coin-flip.ts"
 import item_combobox from "./items/combobox.ts"
+import item_comment_thread from "./items/comment-thread.ts"
 import item_compass from "./items/compass.ts"
 import item_compose_refs from "./items/compose-refs.ts"
 import item_confetti_burst from "./items/confetti-burst.ts"
 import item_contact_01 from "./items/contact-01.ts"
+import item_cookie_consent from "./items/cookie-consent.ts"
 import item_copy_button from "./items/copy-button.ts"
 import item_corkboard from "./items/corkboard.ts"
 import item_countdown_timer from "./items/countdown-timer.ts"
@@ -69,6 +73,7 @@ import item_depth_card from "./items/depth-card.ts"
 import item_destinations_01 from "./items/destinations-01.ts"
 import item_dice_roller from "./items/dice-roller.ts"
 import item_dock from "./items/dock.ts"
+import item_donut_chart from "./items/donut-chart.ts"
 import item_dot_pattern from "./items/dot-pattern.ts"
 import item_dots_loader from "./items/dots-loader.ts"
 import item_dotted_globe from "./items/dotted-globe.ts"
@@ -203,6 +208,7 @@ import item_pricing_02 from "./items/pricing-02.ts"
 import item_pricing_03 from "./items/pricing-03.ts"
 import item_prize_wheel from "./items/prize-wheel.ts"
 import item_product_01 from "./items/product-01.ts"
+import item_product_tour from "./items/product-tour.ts"
 import item_product_zoom_01 from "./items/product-zoom-01.ts"
 import item_progress_ring from "./items/progress-ring.ts"
 import item_pull_cord_lamp from "./items/pull-cord-lamp.ts"
@@ -245,6 +251,7 @@ import item_smart_home_01 from "./items/smart-home-01.ts"
 import item_snow_globe from "./items/snow-globe.ts"
 import item_sortable_list from "./items/sortable-list.ts"
 import item_sparkles from "./items/sparkles.ts"
+import item_sparkline from "./items/sparkline.ts"
 import item_spinner from "./items/spinner.ts"
 import item_spirit_level from "./items/spirit-level.ts"
 import item_split_flap from "./items/split-flap.ts"
@@ -309,7 +316,9 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_approvals_01,
   item_aquarium,
   item_arc_globe,
+  item_area_chart,
   item_artist_01,
+  item_audio_waveform,
   item_aurora_background,
   item_avatar_stack,
   item_background_beams,
@@ -341,10 +350,12 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_coffee_order_dial,
   item_coin_flip,
   item_combobox,
+  item_comment_thread,
   item_compass,
   item_compose_refs,
   item_confetti_burst,
   item_contact_01,
+  item_cookie_consent,
   item_copy_button,
   item_corkboard,
   item_countdown_timer,
@@ -367,6 +378,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_destinations_01,
   item_dice_roller,
   item_dock,
+  item_donut_chart,
   item_dot_pattern,
   item_dots_loader,
   item_dotted_globe,
@@ -501,6 +513,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_pricing_03,
   item_prize_wheel,
   item_product_01,
+  item_product_tour,
   item_product_zoom_01,
   item_progress_ring,
   item_pull_cord_lamp,
@@ -543,6 +556,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_snow_globe,
   item_sortable_list,
   item_sparkles,
+  item_sparkline,
   item_spinner,
   item_spirit_level,
   item_split_flap,
