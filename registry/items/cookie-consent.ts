@@ -6,7 +6,7 @@ export default defineItem({
   title: "Cookie Consent",
   description:
     "A cookie banner with equal Accept and Reject buttons, a preferences panel with a switch per category, and a hook to read the answer.",
-  version: "0.1.0",
+  version: "0.1.1",
   releasedAt: "2026-11-30",
   categories: ["interactive", "forms"],
   dependencies: ["lucide-react"],

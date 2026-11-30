@@ -52,9 +52,12 @@ const DEFAULT_CATEGORIES: CookieCategory[] = [
 const CHANGE_EVENT = "cookie-consent-change"
 const OPEN_EVENT = "cookie-consent-open"
 
+// Answers for this visit when the browser blocks storage, so the banner can still be answered.
+const memory = new Map<string, string>()
+
 function read(storageKey: string) {
   try {
-    return window.localStorage.getItem(storageKey)
+    return memory.get(storageKey) ?? window.localStorage.getItem(storageKey)
   } catch {
     return null
   }
@@ -83,6 +86,7 @@ function openCookieSettings(storageKey = "cookie-consent") {
 
 /** Forgets the saved choices so the banner shows again. */
 function resetCookieConsent(storageKey = "cookie-consent") {
+  memory.delete(storageKey)
   try {
     window.localStorage.removeItem(storageKey)
   } catch {}
@@ -90,9 +94,13 @@ function resetCookieConsent(storageKey = "cookie-consent") {
 }
 
 function save(storageKey: string, choices: CookieChoices) {
+  const value = JSON.stringify({ choices, savedAt: new Date().toISOString() } satisfies StoredConsent)
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify({ choices, savedAt: new Date().toISOString() } satisfies StoredConsent))
-  } catch {}
+    window.localStorage.setItem(storageKey, value)
+    memory.delete(storageKey)
+  } catch {
+    memory.set(storageKey, value)
+  }
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: storageKey }))
 }
 
@@ -152,11 +160,12 @@ function CookieConsent({
       window.setTimeout(() => {
         save(storageKey, choices)
         setLeaving(false)
+        onConsentChange?.(choices)
       }, 200)
     } else {
       save(storageKey, choices)
+      onConsentChange?.(choices)
     }
-    onConsentChange?.(choices)
   }
 
   const openPanel = React.useCallback(() => {
@@ -297,11 +306,16 @@ function CookieConsent({
           })}
         </ul>
         <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-4">
-          <button type="button" onClick={() => commit(all(false))} className={cn(button, "border hover:bg-muted")}>
-            Reject all
-          </button>
           <button type="button" onClick={() => commit(draft)} className={cn(button, "border hover:bg-muted")}>
             Save choices
+          </button>
+          {/* Reject and Accept look the same, here and in the banner. */}
+          <button
+            type="button"
+            onClick={() => commit(all(false))}
+            className={cn(button, "bg-primary text-primary-foreground hover:bg-primary/90")}
+          >
+            Reject all
           </button>
           <button
             type="button"
