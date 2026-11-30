@@ -199,7 +199,8 @@ function AudioWaveform({
     if (!audio) return
     if (audio.paused) {
       window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: audio }))
-      void audio.play()
+      // Rejects when the file can't play or a pause interrupts it. The button follows the play and pause events either way.
+      audio.play().catch(() => {})
     } else {
       audio.pause()
     }
@@ -255,7 +256,10 @@ function AudioWaveform({
 
   return (
     <div
-      className={cn("flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start text-card-foreground sm:gap-4 sm:p-4", className)}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start text-card-foreground sm:gap-4 sm:p-4",
+        className,
+      )}
       {...props}
     >
       <audio
@@ -355,7 +359,7 @@ function AudioWaveform({
         <button
           type="button"
           onClick={cycleRate}
-          aria-label={`Playback speed ${rate}×`}
+          aria-label={`Playback speed ${rate}× for ${title}`}
           className="h-8 w-12 shrink-0 rounded-md border text-xs font-medium tabular-nums outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {rate}×
