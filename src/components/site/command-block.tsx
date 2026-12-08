@@ -29,8 +29,11 @@ export function CommandBlock({ command, copyLabel = "Copy command", packageManag
 
   // A command wider than its box scrolls sideways; it then takes keyboard focus
   // so arrow keys can scroll it. Short commands stay out of the tab order.
+  // It starts focusable, because the width is only known after hydration, and a
+  // heavy page (or a heavy preview beside it) can delay that by seconds; until
+  // then a command that scrolls must still be reachable by keyboard.
   const preRef = React.useRef<HTMLPreElement>(null)
-  const [overflows, setOverflows] = React.useState(false)
+  const [overflows, setOverflows] = React.useState(true)
   React.useEffect(() => {
     const pre = preRef.current
     if (!pre) return
