@@ -224,6 +224,7 @@ import item_retro_calculator from "./items/retro-calculator.ts"
 import item_retro_grid from "./items/retro-grid.ts"
 import item_retro_tv from "./items/retro-tv.ts"
 import item_reveal_card from "./items/reveal-card.ts"
+import item_rewind_room from "./items/rewind-room.ts"
 import item_ripple_background from "./items/ripple-background.ts"
 import item_ripple_button from "./items/ripple-button.ts"
 import item_rotary_phone from "./items/rotary-phone.ts"
@@ -530,6 +531,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_retro_grid,
   item_retro_tv,
   item_reveal_card,
+  item_rewind_room,
   item_ripple_background,
   item_ripple_button,
   item_rotary_phone,

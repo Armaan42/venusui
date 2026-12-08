@@ -924,6 +924,40 @@
     transform: translateY(0);
   }
 }
+@keyframes rr-flick {
+  0% {
+    opacity: 0;
+    transform: translateX(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes rr-write {
+  from {
+    clipPath: inset(0 100% 0 0);
+    opacity: 0.4;
+  }
+  to {
+    clipPath: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+@keyframes rr-card {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
 @keyframes ripple-ring {
   0%, 100% {
     transform: scale(1);
