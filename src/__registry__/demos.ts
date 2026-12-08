@@ -226,6 +226,7 @@ export const demos: Record<string, DemoLoader> = {
   "retro-grid": () => import("@/registry/default/examples/retro-grid-demo"),
   "retro-tv": () => import("@/registry/default/examples/retro-tv-demo"),
   "reveal-card": () => import("@/registry/default/examples/reveal-card-demo"),
+  "rewind-room": () => import("@/registry/default/examples/rewind-room-demo"),
   "ripple-background": () => import("@/registry/default/examples/ripple-background-demo"),
   "ripple-button": () => import("@/registry/default/examples/ripple-button-demo"),
   "rotary-phone": () => import("@/registry/default/examples/rotary-phone-demo"),
