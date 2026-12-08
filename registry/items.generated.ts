@@ -116,6 +116,7 @@ import item_gradient_text from "./items/gradient-text.ts"
 import item_grid_pattern from "./items/grid-pattern.ts"
 import item_growing_plant from "./items/growing-plant.ts"
 import item_gumball_machine from "./items/gumball-machine.ts"
+import item_halftone_folio from "./items/halftone-folio.ts"
 import item_hero_01 from "./items/hero-01.ts"
 import item_hero_02 from "./items/hero-02.ts"
 import item_hero_03 from "./items/hero-03.ts"
@@ -422,6 +423,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_grid_pattern,
   item_growing_plant,
   item_gumball_machine,
+  item_halftone_folio,
   item_hero_01,
   item_hero_02,
   item_hero_03,

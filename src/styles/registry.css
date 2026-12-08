@@ -511,6 +511,45 @@
     transform: translateY(0);
   }
 }
+@keyframes hf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes hf-bars {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes hf-sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes hf-nudge {
+  from {
+    transform: translateX(-0.8cqw);
+  }
+  to {
+    transform: translateX(0.8cqw);
+  }
+}
+@keyframes hf-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @keyframes instant-camera-eject {
   from {
     translate: 0 -100%;
