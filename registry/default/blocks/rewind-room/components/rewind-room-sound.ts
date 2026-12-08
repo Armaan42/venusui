@@ -1,7 +1,8 @@
 /**
  * The room's sound, made with the Web Audio API so there are no audio files:
  * a low room tone with mains hum, a click for picking things up, a burst of
- * static between channels, the clunk of a tape and the snap of a lamp switch.
+ * static between channels, the clunk of a tape, the snap of a lamp switch,
+ * paper being unfolded and a pager buzzing.
  * Nothing plays until the visitor turns the sound on.
  */
 export function createRoomSound() {
@@ -117,6 +118,53 @@ export function createRoomSound() {
     tape() {
       thump(90, 0.18, 0.7)
       burst(0.12, 900, 1.5, 0.35)
+    },
+    /** Crumpled paper opening out: a few dry crackles. */
+    paper() {
+      if (!ctx) return
+      for (let i = 0; i < 5; i++) {
+        const at = i * 70 + Math.random() * 40
+        window.setTimeout(() => burst(0.06 + Math.random() * 0.06, 2500 + Math.random() * 3000, 1.2, 0.18), at)
+      }
+    },
+    /** The pager going off in your hand. */
+    buzz() {
+      if (!ctx || !master) return
+      const osc = ctx.createOscillator()
+      osc.type = "sawtooth"
+      osc.frequency.value = 140
+      const tremolo = ctx.createOscillator()
+      tremolo.frequency.value = 22
+      const depth = ctx.createGain()
+      depth.gain.value = 0.05
+      const gain = ctx.createGain()
+      gain.gain.value = 0.05
+      tremolo.connect(depth).connect(gain.gain)
+      const low = ctx.createBiquadFilter()
+      low.type = "lowpass"
+      low.frequency.value = 600
+      osc.connect(low).connect(gain).connect(master)
+      const t = ctx.currentTime
+      gain.gain.setValueAtTime(0.05, t)
+      gain.gain.setValueAtTime(0, t + 0.7)
+      osc.start()
+      tremolo.start()
+      osc.stop(t + 0.75)
+      tremolo.stop(t + 0.75)
+    },
+    /** A pager key. */
+    beep() {
+      if (!ctx || !master) return
+      const osc = ctx.createOscillator()
+      osc.type = "square"
+      osc.frequency.value = 2200
+      const gain = ctx.createGain()
+      const t = ctx.currentTime
+      gain.gain.setValueAtTime(0.04, t)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+      osc.connect(gain).connect(master)
+      osc.start()
+      osc.stop(t + 0.08)
     },
     dispose() {
       tone?.stop()

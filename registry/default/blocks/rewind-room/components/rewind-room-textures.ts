@@ -233,8 +233,23 @@ export function tapeSpineCanvas(title: string, channel: number, hand: string, ac
 }
 
 /** The front of the TV: dark plastic with a recess for the tube, speaker grille and buttons below. */
+/** The TV's front panel, in pixels on its 624×496 texture. The scene lays a button over each part. */
+export const TV_FRONT = { width: 624, height: 496 }
+export type TvPart = "power" | "slot" | "stop" | "rew" | "play" | "ff" | "eject" | "chup" | "chdown"
+export const TV_PARTS: Record<TvPart, [x: number, y: number, w: number, h: number]> = {
+  power: [56, 424, 44, 44],
+  slot: [140, 398, 250, 32],
+  stop: [140, 440, 46, 28],
+  rew: [191, 440, 46, 28],
+  play: [242, 440, 46, 28],
+  ff: [293, 440, 46, 28],
+  eject: [344, 440, 46, 28],
+  chup: [410, 400, 56, 28],
+  chdown: [410, 436, 56, 28],
+}
+
 export function tvFrontCanvas() {
-  const { el, ctx } = canvas(624, 496)
+  const { el, ctx } = canvas(TV_FRONT.width, TV_FRONT.height)
   const body = ctx.createLinearGradient(0, 0, 0, 496)
   body.addColorStop(0, "#2a2826")
   body.addColorStop(1, "#1b1a19")
@@ -243,49 +258,147 @@ export function tvFrontCanvas() {
   // Recess around the screen (the tube itself is a separate curved surface in front).
   ctx.fillStyle = "#0b0b0c"
   ctx.beginPath()
-  ctx.roundRect(52, 34, 520, 352, 30)
+  ctx.roundRect(52, 30, 520, 356, 30)
   ctx.fill()
   ctx.strokeStyle = "rgba(255,255,255,0.08)"
   ctx.lineWidth = 3
   ctx.stroke()
   // Lower panel.
-  ctx.fillStyle = "#121212"
-  ctx.fillRect(40, 404, 544, 74)
-  ctx.fillStyle = "#050505"
-  ctx.fillRect(150, 418, 230, 18)
-  ctx.fillStyle = "#8b8a86"
-  ctx.font = `600 11px ${SANS}`
-  ctx.fillText("VIDEO", 150, 452)
-  ctx.fillText("POWER", 56, 470)
-  ctx.fillText("CH", 410, 452)
-  ctx.fillText("VOL", 410, 470)
-  ctx.fillStyle = "#2f2e2c"
+  ctx.fillStyle = "#151514"
   ctx.beginPath()
-  ctx.arc(80, 436, 16, 0, Math.PI * 2)
+  ctx.roundRect(36, 390, 552, 94, 8)
   ctx.fill()
+  const key = (x: number, y: number, w: number, h: number, color = "#33322f") => {
+    ctx.fillStyle = "#070707"
+    ctx.beginPath()
+    ctx.roundRect(x - 1, y + 1, w + 2, h + 2, 5)
+    ctx.fill()
+    const face = ctx.createLinearGradient(0, y, 0, y + h)
+    face.addColorStop(0, color)
+    face.addColorStop(1, "#1f1e1c")
+    ctx.fillStyle = face
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, 4)
+    ctx.fill()
+  }
+  const label = (text: string, x: number, y: number, align: CanvasTextAlign = "center") => {
+    ctx.fillStyle = "#9a9893"
+    ctx.font = `600 9px ${SANS}`
+    ctx.textAlign = align
+    ctx.fillText(text, x, y)
+    ctx.textAlign = "left"
+  }
+  const glyph = (x: number, y: number, draw: (cx: number, cy: number) => void) => {
+    ctx.fillStyle = "#d8d5cd"
+    ctx.beginPath()
+    draw(x, y)
+    ctx.fill()
+  }
+  const tri = (cx: number, cy: number, dir: 1 | -1, size = 5) => {
+    ctx.moveTo(cx - size * dir, cy - size)
+    ctx.lineTo(cx + size * dir, cy)
+    ctx.lineTo(cx - size * dir, cy + size)
+    ctx.closePath()
+  }
+  // Power: a round button with its light.
+  const [px, py, pw] = TV_PARTS.power
+  ctx.fillStyle = "#070707"
+  ctx.beginPath()
+  ctx.arc(px + pw / 2, py + pw / 2, pw / 2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = "#34332f"
+  ctx.beginPath()
+  ctx.arc(px + pw / 2, py + pw / 2, pw / 2 - 4, 0, Math.PI * 2)
+  ctx.fill()
+  label("POWER", px + pw / 2, 418)
   ctx.fillStyle = "#e0352b"
   ctx.beginPath()
-  ctx.arc(120, 436, 3.5, 0, Math.PI * 2)
+  ctx.arc(116, 410, 3.5, 0, Math.PI * 2)
   ctx.fill()
-  for (const [x, y] of [
-    [440, 444],
-    [470, 444],
-    [440, 462],
-    [470, 462],
-  ]) {
-    ctx.fillStyle = "#34332f"
-    ctx.fillRect(x, y - 7, 22, 12)
+  // The tape door.
+  const [sx, sy, sw, sh] = TV_PARTS.slot
+  ctx.fillStyle = "#050505"
+  ctx.beginPath()
+  ctx.roundRect(sx, sy, sw, sh, 4)
+  ctx.fill()
+  ctx.fillStyle = "#1d1c1a"
+  ctx.fillRect(sx + 8, sy + 6, sw - 16, sh - 12)
+  ctx.fillStyle = "#56544f"
+  ctx.font = `700 10px ${SANS}`
+  ctx.textAlign = "center"
+  ctx.fillText("VIDEO CASSETTE", sx + sw / 2, sy + sh / 2 + 4)
+  ctx.textAlign = "left"
+  // Transport keys, each with its symbol and name.
+  const transport: [Exclude<TvPart, "power" | "slot" | "chup" | "chdown">, string, (cx: number, cy: number) => void][] = [
+    ["stop", "STOP", (cx, cy) => ctx.rect(cx - 4.5, cy - 4.5, 9, 9)],
+    [
+      "rew",
+      "REW",
+      (cx, cy) => {
+        tri(cx - 3, cy, -1, 4.5)
+        tri(cx + 5, cy, -1, 4.5)
+      },
+    ],
+    ["play", "PLAY", (cx, cy) => tri(cx + 1, cy, 1, 5.5)],
+    [
+      "ff",
+      "FF",
+      (cx, cy) => {
+        tri(cx - 5, cy, 1, 4.5)
+        tri(cx + 3, cy, 1, 4.5)
+      },
+    ],
+    [
+      "eject",
+      "EJECT",
+      (cx, cy) => {
+        ctx.moveTo(cx - 6, cy + 1)
+        ctx.lineTo(cx, cy - 6)
+        ctx.lineTo(cx + 6, cy + 1)
+        ctx.closePath()
+        ctx.rect(cx - 6, cy + 3, 12, 3)
+      },
+    ],
+  ]
+  for (const [part, name, draw] of transport) {
+    const [x, y, w, h] = TV_PARTS[part]
+    key(x, y, w, h)
+    glyph(x + w / 2, y + h / 2, draw)
+    label(name, x + w / 2, 480)
   }
-  // Speaker grille.
+  // Channel up and down.
+  for (const part of ["chup", "chdown"] as const) {
+    const [x, y, w, h] = TV_PARTS[part]
+    key(x, y, w, h)
+    ctx.fillStyle = "#d8d5cd"
+    ctx.font = `700 10px ${SANS}`
+    ctx.fillText("CH", x + 10, y + h / 2 + 4)
+    const cx = x + w - 15
+    const cy = y + h / 2
+    ctx.beginPath()
+    if (part === "chup") {
+      ctx.moveTo(cx - 5, cy + 3)
+      ctx.lineTo(cx, cy - 4)
+      ctx.lineTo(cx + 5, cy + 3)
+    } else {
+      ctx.moveTo(cx - 5, cy - 3)
+      ctx.lineTo(cx, cy + 4)
+      ctx.lineTo(cx + 5, cy - 3)
+    }
+    ctx.closePath()
+    ctx.fill()
+  }
+  // Speaker grille and the model name.
   ctx.fillStyle = "#0a0a0a"
-  for (let y = 416; y < 474; y += 7) for (let x = 512; x < 572; x += 7) ctx.fillRect(x, y, 3, 3)
+  for (let y = 404; y < 474; y += 7) for (let x = 490; x < 574; x += 7) ctx.fillRect(x, y, 3, 3)
   ctx.fillStyle = "#6e6d69"
   ctx.font = `600 12px ${SANS}`
-  ctx.fillText("CT-14", 290, 470)
+  ctx.textAlign = "center"
+  ctx.fillText("CT-14 · TV/VIDEO", 312, 21)
+  ctx.textAlign = "left"
   return el
 }
 
-/** A VCR front: brushed grey, a tape slot, a green clock blinking 12:00 like they always did. */
 export function vcrCanvas() {
   const { el, ctx } = canvas(512, 112)
   const face = ctx.createLinearGradient(0, 0, 0, 112)
@@ -472,5 +585,67 @@ export function leafCanvas() {
   ctx.beginPath()
   ctx.ellipse(46, 56, 10, 22, -0.4, 0, Math.PI * 2)
   ctx.fill()
+  return el
+}
+
+/** The photo in the camera's polaroid: the river at dusk, boats going home. */
+export function harbourPhotoCanvas() {
+  const { el, ctx } = canvas(480, 480)
+  const sky = ctx.createLinearGradient(0, 0, 0, 300)
+  sky.addColorStop(0, "#2b3a5c")
+  sky.addColorStop(0.55, "#c9725a")
+  sky.addColorStop(1, "#f0b273")
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, 480, 300)
+  // The sun, low and soft.
+  const sun = ctx.createRadialGradient(330, 270, 4, 330, 270, 120)
+  sun.addColorStop(0, "rgba(255,230,180,0.95)")
+  sun.addColorStop(0.15, "rgba(255,200,140,0.6)")
+  sun.addColorStop(1, "rgba(255,180,120,0)")
+  ctx.fillStyle = sun
+  ctx.fillRect(0, 120, 480, 180)
+  // The far bank: a hill of houses.
+  ctx.fillStyle = "#3a2a36"
+  ctx.beginPath()
+  ctx.moveTo(0, 290)
+  const random = seeded(41)
+  for (let x = 0; x <= 480; x += 16) ctx.lineTo(x, 262 + Math.sin(x / 70) * 14 - random() * 12)
+  ctx.lineTo(480, 300)
+  ctx.lineTo(0, 300)
+  ctx.fill()
+  ctx.fillStyle = "rgba(255,214,150,0.85)"
+  for (let i = 0; i < 34; i++) ctx.fillRect(random() * 470, 262 + random() * 30, 2, 2)
+  // Water, with the sun's road on it.
+  const water = ctx.createLinearGradient(0, 300, 0, 480)
+  water.addColorStop(0, "#9a5a52")
+  water.addColorStop(1, "#1c2236")
+  ctx.fillStyle = water
+  ctx.fillRect(0, 300, 480, 180)
+  for (let y = 304; y < 480; y += 6) {
+    const w = 30 + (y - 300) * 0.5
+    ctx.fillStyle = `rgba(255,214,160,${0.5 - (y - 300) / 420})`
+    ctx.fillRect(330 - w / 2 + Math.sin(y) * 8, y, w, 2)
+  }
+  // Two boats heading home.
+  const boat = (x: number, y: number, s: number) => {
+    ctx.fillStyle = "#14141c"
+    ctx.beginPath()
+    ctx.moveTo(x - 40 * s, y)
+    ctx.lineTo(x + 44 * s, y)
+    ctx.lineTo(x + 32 * s, y + 12 * s)
+    ctx.lineTo(x - 34 * s, y + 12 * s)
+    ctx.fill()
+    ctx.fillRect(x - 16 * s, y - 16 * s, 30 * s, 16 * s)
+    ctx.fillRect(x - 2 * s, y - 30 * s, 3 * s, 14 * s)
+  }
+  boat(150, 360, 1.2)
+  boat(390, 322, 0.6)
+  // Film grain and a warm cast.
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = `rgba(${random() > 0.5 ? "255,240,220" : "20,10,0"},${random() * 0.08})`
+    ctx.fillRect(random() * 480, random() * 480, 1.5, 1.5)
+  }
+  ctx.fillStyle = "rgba(255,170,90,0.08)"
+  ctx.fillRect(0, 0, 480, 480)
   return el
 }

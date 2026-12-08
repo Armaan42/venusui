@@ -20,35 +20,50 @@ import {
   seeded,
   spineCanvas,
   tapeSpineCanvas,
+  TV_FRONT,
+  TV_PARTS,
   tvFrontCanvas,
   vcrCanvas,
+  type TvPart,
 } from "./rewind-room-textures"
 
-/** Where the camera goes when a memory opens, and where that leaves room for the card. */
-export type Framing = "card-right" | "card-left" | "card-below"
+/** Things in the room you can click: the memories, the TV and the lamp. */
+export type ObjectId = MemoryId | "tv" | "lamp"
+/** Everything with an element laid over it: the objects, the TV's buttons and glass, and the sticky note on the set. */
+export type TargetId = ObjectId | `tv-${TvPart}` | "tv-glass" | "tv-note"
+
+/** Where the camera is: the whole room, the TV up close, or the screen filling the view. */
+export type View = "room" | "tv" | "screen"
 
 export type RoomHandle = {
-  /** Moves the camera to an object, framed to leave space for its card; `null` steps back into the room. */
-  focus: (id: MemoryId | null, framing?: Framing) => void
+  view: (view: View) => void
+  /** Steps back from a lean towards something, if there was one. */
+  leanOut: () => void
   setLamp: (on: boolean) => void
   /** What the TV shows. The scene keeps the tape's position itself. */
   setScreen: (state: Omit<ScreenState, "position">) => void
-  highlight: (id: MemoryId | null) => void
+  /** Moves the tape along by some seconds. */
+  seek: (seconds: number) => void
+  highlight: (id: ObjectId | null) => void
   /** Pans so an object is in view, for keyboard focus on narrow screens. */
-  reveal: (id: MemoryId) => void
+  reveal: (id: ObjectId) => void
   /** Plays the VHS warm-up: the picture fades in and the tape settles. */
   intro: () => Promise<void>
-  /** Which half of the screen an object sits in, from the room view. */
-  side: (id: MemoryId) => "left" | "right"
 }
+
+export type RoomReady = { ok: true; cutouts: Partial<Record<MemoryId, string>> } | { ok: false }
 
 type Props = {
   handleRef: React.RefObject<RoomHandle | null>
-  /** One element per memory, laid over its object so it can be clicked and focused. */
-  hotspots: React.RefObject<Map<MemoryId, HTMLElement>>
+  /** Elements laid over things in the room, kept in place every frame. */
+  targets: React.RefObject<Map<TargetId, HTMLElement>>
   /** The handwriting font family, for the tape labels. */
   hand: string
-  onReady: (ok: boolean) => void
+  onReady: (result: RoomReady) => void
+  /** How far the room has got with loading, from 0 to 1. */
+  onProgress: (amount: number) => void
+  /** The room leant in towards a spot, or stepped back. */
+  onLean: (leaning: boolean) => void
   className?: string
 }
 
@@ -72,6 +87,17 @@ function roomView(aspect: number) {
     fov,
     panLimit: Math.max(0, ROOM_HALF - halfWidth),
   }
+}
+
+/** The TV's position, the size of its body, and where its glass sits. */
+const TV = { x: -0.05, y: 0.87, z: 0.3, w: 0.8, h: 0.62, d: 0.5 }
+const GLASS = { w: 0.62, h: 0.42, y: 0.049, z: 0.268 }
+
+/** Frames a rectangle facing the camera so it fills a share of the view. */
+function frameRect(cx: number, cy: number, z: number, w: number, h: number, fillW: number, fillH: number, aspect: number, fov: number) {
+  const tan = Math.tan(((fov / 2) * Math.PI) / 180)
+  const distance = Math.max(h / fillH / (2 * tan), w / fillW / (2 * tan * aspect))
+  return { x: cx, y: cy, z: z + distance, lx: cx, ly: cy, lz: z, fov }
 }
 
 const VHS_SHADER = {
@@ -118,18 +144,21 @@ const VHS_SHADER = {
 }
 
 /**
- * A wood-panelled living room at night, drawn with three.js: a CRT on a low
- * stand with a VCR underneath, shelves either side, an armchair, a floor lamp
- * and a rug. Twelve objects hide memories; each one has an element laid over
- * it so it works with a pointer, touch and the keyboard. The picture goes
- * through a VHS pass (colour fringing, scanlines, grain, tracking). three,
- * GSAP and the post-processing load when the room mounts.
+ * A wood-panelled living room at night, drawn with three.js: a CRT with a
+ * built-in tape deck on a low stand, shelves either side, an armchair, a
+ * floor lamp and a rug. The camera sits still and drifts a little with the
+ * mouse; it leans towards wherever you click, and moves in to the TV and
+ * then right up to its glass. Every object, and every button on the TV, has
+ * an element laid over it so it works with a pointer, touch and the
+ * keyboard. The picture goes through a VHS pass (colour fringing, scanlines,
+ * grain, tracking). three, GSAP and the post-processing load when the room
+ * mounts.
  */
-export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Props) {
+export function RoomScene({ handleRef, targets, hand, onReady, onProgress, onLean, className }: Props) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const ready = React.useRef(onReady)
+  const callbacks = React.useRef({ onReady, onProgress, onLean })
   React.useEffect(() => {
-    ready.current = onReady
+    callbacks.current = { onReady, onProgress, onLean }
   })
 
   React.useEffect(() => {
@@ -139,6 +168,7 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
     let cleanup = () => {}
 
     const start = async () => {
+      callbacks.current.onProgress(0.15)
       const [THREE, { gsap }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { ShaderPass }, { OutputPass }] =
         await Promise.all([
           import("three"),
@@ -150,23 +180,33 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
           import("three/addons/postprocessing/OutputPass.js"),
         ])
       if (disposed) return
+      callbacks.current.onProgress(0.45)
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       const small = Math.min(host.clientWidth, host.clientHeight) < 600
       const T = (seconds: number) => (reduce ? 0 : seconds)
 
       let renderer: THREE_NS.WebGLRenderer
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" })
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance",
+        })
       } catch {
-        ready.current(false)
+        callbacks.current.onReady({ ok: false })
         return
       }
-      const pixelRatio = Math.min(window.devicePixelRatio, small ? 1.5 : 1.75)
+      // Without a graphics card the browser draws in software: skip the shadows and keep the resolution down.
+      const gl = renderer.getContext()
+      const info = gl.getExtension("WEBGL_debug_renderer_info")
+      const software = /swiftshader|llvmpipe|software|basic render/i.test(
+        String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)),
+      )
+      const pixelRatio = software ? 1 : Math.min(window.devicePixelRatio, small ? 1.5 : 1.75)
       renderer.setPixelRatio(pixelRatio)
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.15
-      renderer.shadowMap.enabled = true
+      renderer.shadowMap.enabled = !software
       renderer.shadowMap.type = THREE.PCFSoftShadowMap
       renderer.domElement.style.width = "100%"
       renderer.domElement.style.height = "100%"
@@ -188,7 +228,12 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
         return t
       }
       const standard = (color: string, roughness = 0.8, extra: THREE_NS.MeshStandardMaterialParameters = {}) =>
-        new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra })
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness,
+          metalness: 0,
+          ...extra,
+        })
       const add = (
         parent: THREE_NS.Object3D,
         geometry: THREE_NS.BufferGeometry,
@@ -209,10 +254,10 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       const cylinder = (top: number, bottom: number, height: number, segments = 32, open = false) =>
         new THREE.CylinderGeometry(top, bottom, height, segments, 1, open)
 
-      const objects = new Map<MemoryId, THREE_NS.Group>()
-      // Some objects are framed by their main parts: the lamp by its shade, the phone without its cord.
-      const focusParts = new Map<MemoryId, THREE_NS.Object3D[]>()
-      const group = (id?: MemoryId, position: [number, number, number] = [0, 0, 0], rotationY = 0) => {
+      const objects = new Map<ObjectId, THREE_NS.Group>()
+      // Some objects are aimed at by their main part: the lamp by its shade.
+      const focusParts = new Map<ObjectId, THREE_NS.Object3D[]>()
+      const group = (id?: ObjectId, position: [number, number, number] = [0, 0, 0], rotationY = 0) => {
         const g = new THREE.Group()
         g.position.set(...position)
         g.rotation.y = rotationY
@@ -258,12 +303,14 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       ])
         add(scene, cylinder(0.022, 0.014, 0.14, 12), walnutDark, [x, 0.065, z], [z > 0.3 ? 0.12 : -0.12, 0, x > 0 ? -0.1 : 0.1])
       const vcrSide = standard("#2c2b29", 0.45, { metalness: 0.3 })
-      add(
-        scene,
-        box(0.52, 0.09, 0.32),
-        [vcrSide, vcrSide, vcrSide, vcrSide, standard("#ffffff", 0.5, { map: texture(vcrCanvas()) }), vcrSide],
-        [-0.42, 0.214, 0.32],
-      )
+      add(group("vcr", [-0.42, 0.214, 0.32]), box(0.52, 0.09, 0.32), [
+        vcrSide,
+        vcrSide,
+        vcrSide,
+        vcrSide,
+        standard("#ffffff", 0.5, { map: texture(vcrCanvas()) }),
+        vcrSide,
+      ])
       // Magazines and sleeves in the right-hand cubby.
       ;["#c2b59b", "#29384a", "#9b3d2a", "#d8cfbd"].forEach((color, i) =>
         add(
@@ -279,7 +326,12 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       const screen = createScreen()
       const screenTexture = new THREE.CanvasTexture(screen.canvas)
       screenTexture.colorSpace = THREE.SRGBColorSpace
-      const screenState: ScreenState = { mode: "idle", project: null, position: 0 }
+      const screenState: ScreenState = {
+        mode: "idle",
+        project: null,
+        show: "film",
+        position: 0,
+      }
       screen.paint(screenState, 0)
       {
         const tv = group("tv", [-0.05, 0.87, 0.3])
@@ -301,7 +353,13 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
           positions.setZ(i, 0.016 * (1 - (x * x + y * y) / 2))
         }
         tube.computeVertexNormals()
-        const glass = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }))
+        const glass = new THREE.Mesh(
+          tube,
+          new THREE.MeshBasicMaterial({
+            map: screenTexture,
+            toneMapped: false,
+          }),
+        )
         glass.position.set(0, 0.049, 0.252)
         tv.add(glass)
         // A faint sheen across the glass.
@@ -398,7 +456,9 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
           const d = 0.15 + random() * 0.05
           const color = bookColors[Math.floor(random() * bookColors.length)]
           const side = standard(color, 0.75)
-          const spine = standard("#ffffff", 0.75, { map: texture(spineCanvas(color, random() > 0.5 ? "#c9b48a" : "#a58450", random)) })
+          const spine = standard("#ffffff", 0.75, {
+            map: texture(spineCanvas(color, random() > 0.5 ? "#c9b48a" : "#a58450", random)),
+          })
           add(
             scene,
             box(w, h, d),
@@ -608,11 +668,14 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
 
       // Armchair in the foreground, turned towards the TV.
       {
-        const chair = group(undefined, [-1.3, 0, 2.35], 2.5)
+        const chair = group("armchair", [-1.3, 0, 2.35], 2.5)
         const fabric = standard("#59603c", 0.95)
         const frame = standard("#3b2414", 0.5)
-        add(chair, rounded(0.7, 0.14, 0.66, 0.05), fabric, [0, 0.42, 0])
-        add(chair, rounded(0.68, 0.62, 0.13, 0.05), fabric, [0, 0.78, -0.33], [-0.2, 0, 0])
+        // Aimed at by its cushions; the frame reaches right out of the picture.
+        focusParts.set("armchair", [
+          add(chair, rounded(0.7, 0.14, 0.66, 0.05), fabric, [0, 0.42, 0]),
+          add(chair, rounded(0.68, 0.62, 0.13, 0.05), fabric, [0, 0.78, -0.33], [-0.2, 0, 0]),
+        ])
         for (const x of [-0.39, 0.39]) {
           add(chair, box(0.06, 0.04, 0.74), frame, [x, 0.58, 0.02])
           add(chair, box(0.045, 0.6, 0.045), frame, [x, 0.3, 0.33], [0.12, 0, 0])
@@ -629,7 +692,7 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       scene.add(moon)
       const lampLight = new THREE.PointLight("#ffb46b", 7, 8, 1.5)
       lampLight.position.set(2.0, 1.66, 0.85)
-      lampLight.castShadow = true
+      lampLight.castShadow = !software
       lampLight.shadow.mapSize.set(small ? 512 : 1024, small ? 512 : 1024)
       lampLight.shadow.bias = -0.002
       lampLight.shadow.radius = 4
@@ -681,17 +744,21 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       composer.setPixelRatio(pixelRatio)
       composer.addPass(new RenderPass(scene, camera))
       composer.addPass(new OutputPass())
-      const vhs = new ShaderPass({ ...VHS_SHADER, uniforms: THREE.UniformsUtils.clone(VHS_SHADER.uniforms) })
+      const vhs = new ShaderPass({
+        ...VHS_SHADER,
+        uniforms: THREE.UniformsUtils.clone(VHS_SHADER.uniforms),
+      })
       composer.addPass(vhs)
       const u = vhs.uniforms as Record<string, { value: number | number[] }>
       if (reduce) {
         u.uWarp.value = 0
         u.uGrain.value = 0.04
       }
+      callbacks.current.onProgress(0.7)
 
       // ------------------------------------------------------------ hover
       // Hovering warms an object's materials slightly. They start with no glow, so leaving sets it back to zero.
-      const glows = new Map<MemoryId, THREE_NS.MeshStandardMaterial[]>()
+      const glows = new Map<ObjectId, THREE_NS.MeshStandardMaterial[]>()
       for (const [id, g] of objects) {
         const list = new Set<THREE_NS.MeshStandardMaterial>()
         g.traverse((child) => {
@@ -707,94 +774,69 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
         })
         glows.set(id, [...list])
       }
-      let highlighted: MemoryId | null = null
-      const highlight = (id: MemoryId | null) => {
+      let highlighted: ObjectId | null = null
+      const highlight = (id: ObjectId | null) => {
         if (id === highlighted) return
-        if (highlighted) gsap.to(glows.get(highlighted) ?? [], { emissiveIntensity: 0, duration: T(0.25), overwrite: true })
+        if (highlighted)
+          gsap.to(glows.get(highlighted) ?? [], {
+            emissiveIntensity: 0,
+            duration: T(0.25),
+            overwrite: true,
+          })
         highlighted = id
-        if (id) gsap.to(glows.get(id) ?? [], { emissiveIntensity: 0.14, duration: T(0.25), overwrite: true })
+        if (id)
+          gsap.to(glows.get(id) ?? [], {
+            emissiveIntensity: 0.09,
+            duration: T(0.25),
+            overwrite: true,
+          })
       }
 
-      // ------------------------------------------------------------ camera
-      const look = new THREE.Vector3()
-      const cam = { ...roomView(1.6), pan: 0 }
-      let panLimit = 0
-      let panTarget = 0
-      let focused: MemoryId | null = null
-      const boundsOf = (id: MemoryId) => {
-        const bounds = new THREE.Box3()
-        for (const part of focusParts.get(id) ?? [objects.get(id)!]) bounds.expandByObject(part)
-        return bounds
-      }
-      const corners = new Map<MemoryId, THREE_NS.Vector3[]>()
-      for (const id of objects.keys()) {
-        const b = new THREE.Box3().setFromObject(objects.get(id)!)
+      // ------------------------------------------------------------ targets
+      // Eight corners for each thing with an element over it; projected every frame.
+      const corners = new Map<TargetId, THREE_NS.Vector3[]>()
+      const boxCorners = (b: THREE_NS.Box3) => {
         const list: THREE_NS.Vector3[] = []
-        // The lamp's hotspot is just its shade; the pole is too thin to aim for.
-        const source = id === "lamp" ? boundsOf("lamp") : b
-        for (const x of [source.min.x, source.max.x])
-          for (const y of [source.min.y, source.max.y]) for (const z of [source.min.z, source.max.z]) list.push(new THREE.Vector3(x, y, z))
-        corners.set(id, list)
+        for (const x of [b.min.x, b.max.x])
+          for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) list.push(new THREE.Vector3(x, y, z))
+        return list
       }
-
-      const focusView = (id: MemoryId, framing: Framing) => {
-        const bounds = boundsOf(id)
-        const center = bounds.getCenter(new THREE.Vector3())
-        const size = bounds.getSize(new THREE.Vector3())
-        const fov = id === "tv" ? 34 : 30
-        const aspect = camera.aspect
-        const half = ((fov / 2) * Math.PI) / 180
-        // How much of the frame the object fills: the TV most of it, small things a comfortable share,
-        // and never more than the part of the width the card leaves free.
-        const fillHeight = id === "tv" ? (framing === "card-below" ? 0.5 : 0.62) : framing === "card-below" ? 0.22 : 0.36
-        const fillWidth = framing === "card-below" ? 0.5 : 0.4
-        const depth = Math.max(size.x, size.z) * 0.5
-        const fitHeight = size.y / (2 * Math.tan(half)) / fillHeight + depth
-        const fitWidth = Math.max(size.x, size.z) / (2 * Math.tan(half) * aspect) / fillWidth + depth
-        const distance = Math.max(0.45, fitHeight, fitWidth)
-        const lowObject = center.y < 0.4
-        const dir = new THREE.Vector3(-center.x * 0.12, lowObject ? 0.75 : 0.1, 1).normalize()
-        const pos = center.clone().addScaledVector(dir, distance)
-        const target = center.clone()
-        const halfHeight = distance * Math.tan(half)
-        const halfWidth = halfHeight * aspect
-        const shift =
-          framing === "card-right"
-            ? new THREE.Vector3(halfWidth * (id === "tv" ? 0.36 : 0.42), 0, 0)
-            : framing === "card-left"
-              ? new THREE.Vector3(-halfWidth * 0.42, 0, 0)
-              : new THREE.Vector3(0, -halfHeight * 0.44, 0)
-        pos.add(shift)
-        target.add(shift)
-        return { x: pos.x, y: pos.y, z: pos.z, lx: target.x, ly: target.y, lz: target.z, fov }
+      // Parts inside groups need their world positions worked out before they're measured.
+      scene.updateMatrixWorld(true)
+      for (const [id, g] of objects) {
+        const b = new THREE.Box3()
+        for (const part of focusParts.get(id) ?? [g]) b.expandByObject(part)
+        // The TV's own target is its body, not the aerial.
+        if (id === "tv")
+          b.set(
+            new THREE.Vector3(TV.x - TV.w / 2, TV.y - TV.h / 2, TV.z - TV.d / 2),
+            new THREE.Vector3(TV.x + TV.w / 2, TV.y + TV.h / 2, TV.z + TV.d / 2),
+          )
+        corners.set(id, boxCorners(b))
       }
-
-      const moveTo = (
-        view: { x: number; y: number; z: number; lx: number; ly: number; lz: number; fov: number; pan?: number },
-        duration: number,
-      ) => {
-        gsap.to(cam, { ...view, duration: T(duration), ease: "power3.inOut", overwrite: true })
+      // A rectangle on the TV's front, from pixels on its texture.
+      const front = TV.z + TV.d / 2 + 0.003
+      const frontRect = (x: number, y: number, w: number, h: number) => {
+        const toX = (px: number) => TV.x + (px / TV_FRONT.width - 0.5) * TV.w
+        const toY = (py: number) => TV.y + (0.5 - py / TV_FRONT.height) * TV.h
+        return [
+          new THREE.Vector3(toX(x), toY(y), front),
+          new THREE.Vector3(toX(x + w), toY(y), front),
+          new THREE.Vector3(toX(x), toY(y + h), front),
+          new THREE.Vector3(toX(x + w), toY(y + h), front),
+        ]
       }
+      for (const [part, rect] of Object.entries(TV_PARTS) as [TvPart, [number, number, number, number]][])
+        corners.set(`tv-${part}`, frontRect(...rect))
+      corners.set("tv-note", frontRect(470, 440, 130, 44))
+      corners.set("tv-glass", [
+        new THREE.Vector3(TV.x - GLASS.w / 2, TV.y + GLASS.y - GLASS.h / 2, TV.z + GLASS.z),
+        new THREE.Vector3(TV.x + GLASS.w / 2, TV.y + GLASS.y + GLASS.h / 2, TV.z + GLASS.z),
+      ])
 
-      // ------------------------------------------------------------ lamp
-      let lampOn = true
-      const setLamp = (on: boolean) => {
-        if (on === lampOn) return
-        lampOn = on
-        const d = T(0.35)
-        gsap.to(lampLight, { intensity: on ? 7 : 0, duration: d })
-        gsap.to(shelfLight, { intensity: on ? 1.2 : 0.15, duration: d })
-        gsap.to(hemi, { intensity: on ? 0.55 : 0.12, duration: d })
-        gsap.to(moon, { intensity: on ? 0.35 : 0.5, duration: d })
-        gsap.to(shadeMaterial, { emissiveIntensity: on ? 1.1 : 0.02, duration: d })
-        gsap.to(wallGlow.material, { opacity: on ? 0.35 : 0, duration: d })
-        gsap.to(dust.material, { opacity: on ? 0.6 : 0.12, duration: d })
-      }
-
-      // ------------------------------------------------------------ hotspots
       const projected = new THREE.Vector3()
-      const layoutHotspots = (width: number, height: number) => {
-        const map = hotspots.current
+      const layoutTargets = (width: number, height: number) => {
+        const map = targets.current
         if (!map) return
         for (const [id, list] of corners) {
           const el = map.get(id)
@@ -814,6 +856,13 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
             minY = Math.min(minY, py)
             maxY = Math.max(maxY, py)
           }
+          // Something partly off the edge is trimmed to the part you can see, so its middle is on screen.
+          if (!behind && maxX > 0 && minX < width && maxY > 0 && minY < height) {
+            minX = Math.max(0, minX)
+            maxX = Math.min(width, maxX)
+            minY = Math.max(0, minY)
+            maxY = Math.min(height, maxY)
+          }
           // At least 32px across, so small things stay easy to hit.
           const w = Math.max(32, maxX - minX)
           const h = Math.max(32, maxY - minY)
@@ -828,67 +877,297 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
         }
       }
 
+      // ------------------------------------------------------------ camera
+      const look = new THREE.Vector3()
+      const cam = { ...roomView(1.6), pan: 0 }
+      let panLimit = 0
+      let panTarget = 0
+      let view: View = "room"
+      let leaning = false
+
+      const viewFor = (next: View) => {
+        const aspect = camera.aspect
+        const portrait = aspect < 1
+        if (next === "tv") {
+          // The set in the middle, a little high so the caption below has room.
+          const v = frameRect(TV.x, TV.y, TV.z + TV.d / 2, TV.w, TV.h, portrait ? 0.9 : 0.62, portrait ? 0.5 : 0.66, aspect, 34)
+          return { ...v, y: v.y - 0.04, ly: v.ly - 0.04, pan: 0 }
+        }
+        if (next === "screen")
+          return {
+            ...frameRect(TV.x, TV.y + GLASS.y, TV.z + GLASS.z, GLASS.w, GLASS.h, 0.94, 0.86, aspect, 30),
+            pan: 0,
+          }
+        const r = roomView(aspect)
+        return {
+          x: r.x,
+          y: r.y,
+          z: r.z,
+          lx: r.lx,
+          ly: r.ly,
+          lz: r.lz,
+          fov: r.fov,
+        }
+      }
+      // Camera moves run on the clock rather than on frames, so a slow device still arrives on time.
+      // The host says whether the camera is moving, for anything that needs to wait for it.
+      type CamKey = keyof typeof cam
+      let flight: { from: typeof cam; to: Partial<typeof cam>; start: number; ms: number } | null = null
+      host.dataset.camera = "still"
+      const moveTo = (target: Partial<typeof cam>, duration: number) => {
+        flight = { from: { ...cam }, to: target, start: performance.now(), ms: T(duration) * 1000 }
+        host.dataset.camera = "moving"
+      }
+      const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+      const fly = () => {
+        if (!flight) return
+        const k = flight.ms ? Math.min(1, (performance.now() - flight.start) / flight.ms) : 1
+        const e = easeInOut(k)
+        for (const key of Object.keys(flight.to) as CamKey[]) cam[key] = flight.from[key] + (flight.to[key]! - flight.from[key]) * e
+        if (k === 1) {
+          flight = null
+          host.dataset.camera = "still"
+        }
+      }
+      const setLeaning = (next: boolean) => {
+        if (leaning === next) return
+        leaning = next
+        callbacks.current.onLean(next)
+      }
+
+      // Leaning in: the camera moves part of the way towards the spot and looks right at it.
+      const raycaster = new THREE.Raycaster()
+      const leanIn = (clientX: number, clientY: number) => {
+        const rect = host.getBoundingClientRect()
+        const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+        raycaster.setFromCamera(ndc, camera)
+        const hit = raycaster.intersectObjects(scene.children, true).find((h) => (h.object as THREE_NS.Mesh).isMesh && h.object !== dust)
+        if (!hit) return
+        const home = viewFor("room")
+        const from = new THREE.Vector3(home.x + cam.pan, home.y, home.z)
+        const spot = hit.point
+        const amount = Math.min(0.55, Math.max(0.3, 1 - 2.2 / from.distanceTo(spot)))
+        const pos = from.clone().lerp(spot, amount)
+        moveTo(
+          {
+            x: pos.x - cam.pan,
+            y: pos.y,
+            z: pos.z,
+            lx: spot.x - cam.pan,
+            ly: spot.y,
+            lz: spot.z,
+            fov: home.fov,
+          },
+          1.4,
+        )
+        setLeaning(true)
+      }
+      const leanOut = () => {
+        if (!leaning) return
+        moveTo(viewFor("room"), 1.1)
+        setLeaning(false)
+      }
+
+      // ------------------------------------------------------------ lamp
+      let lampOn = true
+      const setLamp = (on: boolean) => {
+        if (on === lampOn) return
+        lampOn = on
+        const d = T(0.35)
+        const lit = (level: number) => {
+          lampLight.intensity = 7 * level
+          shadeMaterial.emissiveIntensity = 0.02 + 1.08 * level
+          ;(wallGlow.material as THREE_NS.MeshBasicMaterial).opacity = 0.35 * level
+        }
+        if (on && !reduce) {
+          // A tired bulb: it flickers before it settles.
+          const flicker = { level: 0 }
+          gsap
+            .timeline({ onUpdate: () => lit(flicker.level) })
+            .to(flicker, { level: 0.7, duration: 0.05 })
+            .to(flicker, { level: 0.05, duration: 0.06 })
+            .to(flicker, { level: 0.9, duration: 0.05 }, "+=0.08")
+            .to(flicker, { level: 0.2, duration: 0.05 })
+            .to(flicker, { level: 1, duration: 0.25 }, "+=0.06")
+        } else {
+          gsap.to(lampLight, { intensity: on ? 7 : 0, duration: d })
+          gsap.to(shadeMaterial, {
+            emissiveIntensity: on ? 1.1 : 0.02,
+            duration: d,
+          })
+          gsap.to(wallGlow.material, { opacity: on ? 0.35 : 0, duration: d })
+        }
+        gsap.to(shelfLight, { intensity: on ? 1.2 : 0.15, duration: d })
+        gsap.to(hemi, { intensity: on ? 0.55 : 0.12, duration: d })
+        gsap.to(moon, { intensity: on ? 0.35 : 0.5, duration: d })
+        gsap.to(dust.material, { opacity: on ? 0.6 : 0.12, duration: d })
+      }
+
+      // ------------------------------------------------------------ cut-outs
+      // Each memory photographed on its own against nothing, for the notes and the notebook.
+      const cutouts: Partial<Record<MemoryId, string>> = {}
+      try {
+        const size = 360
+        const photographer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer: true,
+        })
+        photographer.setSize(size, size, false)
+        photographer.setPixelRatio(1)
+        photographer.outputColorSpace = THREE.SRGBColorSpace
+        photographer.toneMapping = THREE.ACESFilmicToneMapping
+        photographer.toneMappingExposure = 1.25
+        photographer.setClearColor(0x000000, 0)
+        const background = scene.background
+        scene.background = null
+        const shown = new Map(scene.children.map((child) => [child, child.visible]))
+        const key = new THREE.DirectionalLight("#fff1dc", 2.2)
+        const fill = new THREE.AmbientLight("#ffe6cc", 0.9)
+        scene.add(key, fill)
+        const shot = new THREE.PerspectiveCamera(26, 1, 0.01, 20)
+        for (const memory of memories) {
+          const g = objects.get(memory.id)
+          if (!g) continue
+          for (const child of scene.children)
+            child.visible = child === g || child === key || child === fill || (child as THREE_NS.Light).isLight === true
+          const sphere = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere())
+          const low = sphere.center.y < 0.3 && memory.id !== "armchair"
+          const dir = new THREE.Vector3(0.18, low ? 1.1 : 0.32, 1).normalize()
+          const distance = (sphere.radius / Math.sin(((shot.fov / 2) * Math.PI) / 180)) * 1.02
+          shot.position.copy(sphere.center).addScaledVector(dir, distance)
+          shot.lookAt(sphere.center)
+          key.position.copy(shot.position).add(new THREE.Vector3(-1, 1.5, 0.5))
+          key.target.position.copy(sphere.center)
+          key.target.updateMatrixWorld()
+          photographer.render(scene, shot)
+          cutouts[memory.id] = photographer.domElement.toDataURL("image/png")
+        }
+        for (const [child, visible] of shown) child.visible = visible
+        scene.remove(key, fill)
+        key.dispose()
+        fill.dispose()
+        scene.background = background
+        photographer.dispose()
+        photographer.forceContextLoss()
+      } catch {
+        // Notes still open without their picture.
+      }
+      if (disposed) return
+      callbacks.current.onProgress(1)
+
       // ------------------------------------------------------------ pointer
       const aim = { x: 0, y: 0 }
       let mouseLook = false
       let drag: { x: number; pan: number } | null = null
+      let press: { x: number; y: number; at: number; type: string } | null = null
       const onPointerMove = (event: PointerEvent) => {
         const rect = host.getBoundingClientRect()
         if (event.pointerType === "mouse") {
           aim.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2
           aim.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2
           mouseLook = true
-        } else if (drag && !focused) {
+        } else if (drag && view === "room" && !leaning) {
           const visibleWidth = 2 * cam.z * Math.tan((cam.fov * Math.PI) / 360) * camera.aspect
           panTarget = Math.max(-panLimit, Math.min(panLimit, drag.pan - ((event.clientX - drag.x) / rect.width) * visibleWidth))
         }
       }
       const onPointerDown = (event: PointerEvent) => {
+        press = {
+          x: event.clientX,
+          y: event.clientY,
+          at: event.timeStamp,
+          type: event.pointerType,
+        }
         if (event.pointerType !== "mouse") drag = { x: event.clientX, pan: panTarget }
       }
-      const onPointerUp = () => {
+      // A tap or click that didn't drag: on touch it goes to the nearest thing within reach, otherwise the room leans.
+      const onPointerUp = (event: PointerEvent) => {
         drag = null
+        const was = press
+        press = null
+        if (!was || event.target !== renderer.domElement) return
+        if (Math.hypot(event.clientX - was.x, event.clientY - was.y) > 8 || event.timeStamp - was.at > 600) return
+        if (was.type !== "mouse") {
+          let best: HTMLElement | null = null
+          let bestDistance = 44
+          for (const el of targets.current?.values() ?? []) {
+            if (!(el instanceof HTMLButtonElement) || el.dataset.offscreen !== undefined || el.closest("[inert]")) continue
+            const r = el.getBoundingClientRect()
+            if (!r.width) continue
+            const dx = Math.max(r.left - event.clientX, 0, event.clientX - r.right)
+            const dy = Math.max(r.top - event.clientY, 0, event.clientY - r.bottom)
+            const d = Math.hypot(dx, dy)
+            if (d < bestDistance) {
+              bestDistance = d
+              best = el
+            }
+          }
+          if (best) {
+            best.click()
+            return
+          }
+        }
+        if (view !== "room") return
+        if (leaning) leanOut()
+        else leanIn(event.clientX, event.clientY)
+      }
+      const onPointerCancel = () => {
+        drag = null
+        press = null
       }
       window.addEventListener("pointermove", onPointerMove, { passive: true })
       host.addEventListener("pointerdown", onPointerDown)
       window.addEventListener("pointerup", onPointerUp)
-      window.addEventListener("pointercancel", onPointerUp)
+      window.addEventListener("pointercancel", onPointerCancel)
+
+      // ------------------------------------------------------------ warm-up
+      // The picture fades in over 1.4s while the tape's warp settles, timed by the clock.
+      let warmUp: { start: number; done: () => void } | null = null
+      const warm = () => {
+        if (!warmUp) return
+        const t = reduce ? 10 : (performance.now() - warmUp.start) / 1000
+        const fade = Math.min(1, t / 1.4)
+        u.uFade.value = fade * fade
+        const settle = Math.min(1, Math.max(0, (t - 0.3) / 1.6))
+        u.uWarp.value = reduce ? 0 : 1 + (0.08 - 1) * (1 - (1 - settle) ** 2)
+        if (fade === 1 && settle === 1) {
+          warmUp.done()
+          warmUp = null
+        }
+      }
 
       // ------------------------------------------------------------ handle
       handleRef.current = {
-        focus: (id, framing = "card-right") => {
-          focused = id
-          // Close-ups are framed from the middle of the room, so the pan glides back to zero with the camera.
-          if (id) moveTo({ ...focusView(id, framing), pan: 0 }, 1.3)
-          else {
-            const view = roomView(camera.aspect)
-            moveTo({ x: view.x, y: view.y, z: view.z, lx: view.lx, ly: view.ly, lz: view.lz, fov: view.fov }, 1.1)
-          }
+        view: (next) => {
+          if (next === view) return
+          const from = view
+          view = next
+          setLeaning(false)
+          moveTo(viewFor(next), next === "screen" || from === "screen" ? 1.2 : 1.6)
         },
+        leanOut,
         setLamp,
         setScreen: (state) => {
-          if (state.project?.id !== screenState.project?.id) screenState.position = 0
+          if (state.project?.id !== screenState.project?.id || state.show !== screenState.show) screenState.position = 0
           screenState.mode = state.mode
           screenState.project = state.project
+          screenState.show = state.show
+        },
+        seek: (seconds) => {
+          screenState.position = Math.max(0, screenState.position + seconds)
         },
         highlight,
         reveal: (id) => {
-          if (focused || panLimit === 0) return
+          if (view !== "room" || leaning || panLimit === 0) return
           const center = new THREE.Box3().setFromObject(objects.get(id)!).getCenter(new THREE.Vector3())
           mouseLook = false
           panTarget = Math.max(-panLimit, Math.min(panLimit, center.x * 0.9))
         },
         intro: () =>
           new Promise<void>((resolve) => {
-            gsap
-              .timeline({ onComplete: resolve })
-              .to(u.uFade, { value: 1, duration: T(1.4), ease: "power1.in" })
-              .to(u.uWarp, { value: reduce ? 0 : 0.08, duration: T(1.6), ease: "power2.out" }, T(0.3))
+            warmUp = { start: performance.now(), done: resolve }
           }),
-        side: (id) => {
-          const center = new THREE.Box3().setFromObject(objects.get(id)!).getCenter(new THREE.Vector3())
-          return center.x < 0 ? "left" : "right"
-        },
       }
 
       // ------------------------------------------------------------ loop
@@ -903,10 +1182,12 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
         const size = renderer.getDrawingBufferSize(new THREE.Vector2())
         u.uRes.value = [size.x, size.y]
         camera.aspect = width / height
-        const view = roomView(camera.aspect)
-        panLimit = view.panLimit
+        panLimit = roomView(camera.aspect).panLimit
         panTarget = Math.max(-panLimit, Math.min(panLimit, panTarget))
-        if (!focused) Object.assign(cam, { x: view.x, y: view.y, z: view.z, lx: view.lx, ly: view.ly, lz: view.lz, fov: view.fov })
+        flight = null
+        host.dataset.camera = "still"
+        if (leaning) setLeaning(false)
+        Object.assign(cam, viewFor(view))
       }
       const resizeObserver = new ResizeObserver(resize)
       resizeObserver.observe(host)
@@ -919,14 +1200,17 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       let visible = true
       const tick = (ms: number) => {
         const now = ms / 1000
-        const dt = lastTick ? Math.min(0.1, now - lastTick) : 0
+        const elapsed = lastTick ? now - lastTick : 0
+        const dt = Math.min(0.1, elapsed)
         lastTick = now
+        // Easing towards a target by the clock: the same glide at any frame rate.
+        const follow = (rate: number) => (reduce ? 1 : 1 - Math.exp(-elapsed * rate))
         // The tape moves while it plays, races while it winds, and holds still when paused.
         const speed = { play: 1, rew: -12, ff: 12 }[screenState.mode as "play" | "rew" | "ff"] ?? 0
         screenState.position = Math.max(0, screenState.position + dt * speed)
         if (!reduce) {
-          sway.x += (aim.x - sway.x) * 0.05
-          sway.y += (aim.y - sway.y) * 0.05
+          sway.x += (aim.x - sway.x) * follow(3)
+          sway.y += (aim.y - sway.y) * follow(3)
           record.rotation.y = -now * 3.5
           const p = dust.geometry.attributes.position as THREE_NS.BufferAttribute
           for (let i = 0; i < dustCount; i++) {
@@ -938,10 +1222,15 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
           p.needsUpdate = true
         }
         // Mouse look pans the room on screens too narrow to show it all.
-        if (mouseLook && !focused) panTarget = aim.x * panLimit
-        if (!focused) cam.pan += (panTarget - cam.pan) * (reduce ? 1 : 0.08)
-        const swayX = focused ? sway.x * 0.03 : sway.x * 0.12
-        const swayY = focused ? sway.y * 0.02 : sway.y * 0.06
+        const roaming = view === "room" && !leaning
+        if (mouseLook && roaming) panTarget = aim.x * panLimit
+        if (roaming) cam.pan += (panTarget - cam.pan) * follow(5)
+        else if (view !== "room") cam.pan += (0 - cam.pan) * follow(5)
+        // Close to the TV the camera holds still, so its buttons stay put under the pointer.
+        const swayScale = view === "room" ? 1 : 0
+        const swayX = sway.x * 0.12 * swayScale
+        const swayY = sway.y * 0.06 * swayScale
+        fly()
         camera.position.set(cam.x + cam.pan + swayX, cam.y - swayY, cam.z)
         look.set(cam.lx + cam.pan + swayX * 0.4, cam.ly - swayY * 0.4, cam.lz)
         camera.lookAt(look)
@@ -961,7 +1250,8 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
           tvLight.color.lerp(white, 0.45)
         }
         u.uTime.value = reduce ? 0 : now
-        layoutHotspots(width, height)
+        warm()
+        layoutTargets(width, height)
         composer.render()
         if (visible && !document.hidden) frame = requestAnimationFrame(tick)
       }
@@ -977,7 +1267,7 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       }
       document.addEventListener("visibilitychange", onVisibility)
       frame = requestAnimationFrame(tick)
-      ready.current(true)
+      callbacks.current.onReady({ ok: true, cutouts })
 
       cleanup = () => {
         cancelAnimationFrame(frame)
@@ -987,8 +1277,8 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
         window.removeEventListener("pointermove", onPointerMove)
         host.removeEventListener("pointerdown", onPointerDown)
         window.removeEventListener("pointerup", onPointerUp)
-        window.removeEventListener("pointercancel", onPointerUp)
-        gsap.killTweensOf([cam, u.uFade, u.uWarp])
+        window.removeEventListener("pointercancel", onPointerCancel)
+        warmUp?.done()
         scene.traverse((object) => {
           const mesh = object as THREE_NS.Mesh
           mesh.geometry?.dispose()
@@ -1010,10 +1300,7 @@ export function RoomScene({ handleRef, hotspots, hand, onReady, className }: Pro
       disposed = true
       cleanup()
     }
-  }, [handleRef, hotspots, hand])
+  }, [handleRef, targets, hand])
 
   return <div ref={ref} className={cn("absolute inset-0 touch-none", className)} />
 }
-
-/** The memories in the order they're laid out, for anything that needs to walk them. */
-export const MEMORY_IDS = memories.map((memory) => memory.id)

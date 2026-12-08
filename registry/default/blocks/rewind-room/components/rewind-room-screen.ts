@@ -3,8 +3,9 @@ import { SANS } from "./rewind-room-textures"
 
 /**
  * The picture on the TV, painted on a canvas every frame: a blue screen, the
- * static of a channel search, and a short looping film for each tape, with
- * the on-screen display of an old VCR drawn in its own 5×7 pixel font.
+ * static of a channel search, a short looping film on each channel, and the
+ * project's website scrolling past when its tape is in. The on-screen display
+ * of an old VCR is drawn in its own 5×7 pixel font.
  */
 
 export type TapeMode = "idle" | "search" | "play" | "pause" | "rew" | "ff" | "eject" | "off"
@@ -12,6 +13,8 @@ export type TapeMode = "idle" | "search" | "play" | "pause" | "rew" | "ff" | "ej
 export type ScreenState = {
   mode: TapeMode
   project: Project | null
+  /** The channel's film, or the project's site playing from its tape. */
+  show: "film" | "site"
   /** Seconds into the tape, for the counter. */
   position: number
 }
@@ -339,6 +342,142 @@ const films: Record<Project["film"], (ctx: CanvasRenderingContext2D, w: number, 
   },
 }
 
+/** Breaks text into lines that fit `width`, for the site's headings and paragraphs. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const lines: string[] = []
+  let line = ""
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word
+    if (ctx.measureText(next).width > width && line) {
+      lines.push(line)
+      line = word
+    } else line = next
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+const SITE_HEIGHT = 1720
+
+/**
+ * The project's website as it'd look scrolling past in a screen recording:
+ * a bar along the top, a headline, the channel's film as the big picture,
+ * a section for each thing that was made, and a cursor wandering about.
+ */
+function paintSite(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, p: Project, still: HTMLCanvasElement) {
+  const [bg, ink, accent] = p.palette
+  // Scrolls down, pauses at the bottom, then starts again from the top.
+  const travel = SITE_HEIGHT - h
+  const cycle = travel / 70 + 3
+  const local = t % cycle
+  const scroll = Math.min(travel, local * 70)
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+  ctx.save()
+  ctx.translate(0, -scroll)
+  ctx.textBaseline = "alphabetic"
+  // Headline and introduction.
+  ctx.fillStyle = accent
+  ctx.font = `700 13px ${SANS}`
+  ctx.fillText(`${p.kind} · ${p.client}`.toUpperCase(), 40, 104)
+  ctx.fillStyle = ink
+  ctx.font = `800 54px ${SANS}`
+  wrap(ctx, p.site.headline, 540).forEach((line, i) => ctx.fillText(line, 38, 164 + i * 58))
+  ctx.globalAlpha = 0.78
+  ctx.font = `400 16px ${SANS}`
+  wrap(ctx, p.summary, 470).forEach((line, i) => ctx.fillText(line, 40, 262 + i * 24))
+  ctx.globalAlpha = 1
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.roundRect(40, 352, 150, 42, 21)
+  ctx.fill()
+  ctx.fillStyle = bg
+  ctx.font = `700 14px ${SANS}`
+  ctx.fillText("Take a look →", 62, 378)
+  // The big picture.
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(40, 430, w - 80, 330, 14)
+  ctx.clip()
+  ctx.drawImage(still, 40, 430, w - 80, 330)
+  ctx.restore()
+  // A section for each thing that was made.
+  p.site.sections.forEach((title, i) => {
+    const y = 820 + i * 260
+    const left = i % 2 === 0
+    ctx.fillStyle = ink
+    ctx.globalAlpha = 0.5
+    ctx.font = `700 13px ${SANS}`
+    ctx.fillText(`0${i + 1}`, left ? 40 : 340, y + 20)
+    ctx.globalAlpha = 1
+    ctx.font = `800 30px ${SANS}`
+    ctx.fillText(title, left ? 40 : 340, y + 60)
+    ctx.globalAlpha = 0.78
+    ctx.font = `400 15px ${SANS}`
+    wrap(ctx, p.did[i] ?? "", 250).forEach((line, j) => ctx.fillText(line, left ? 40 : 340, y + 92 + j * 22))
+    ctx.globalAlpha = 1
+    // A crop of the picture beside it.
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(left ? 340 : 40, y, 260, 200, 12)
+    ctx.clip()
+    ctx.drawImage(still, (i * 130) % 320, 60, 320, 246, left ? 340 : 40, y, 260, 200)
+    ctx.fillStyle = accent
+    ctx.globalAlpha = 0.18
+    ctx.fillRect(left ? 340 : 40, y, 260, 200)
+    ctx.restore()
+    ctx.globalAlpha = 1
+  })
+  // Footer.
+  ctx.fillStyle = ink
+  ctx.fillRect(0, SITE_HEIGHT - 120, w, 120)
+  ctx.fillStyle = bg
+  ctx.font = `800 26px ${SANS}`
+  ctx.fillText(p.title, 40, SITE_HEIGHT - 66)
+  ctx.font = `400 14px ${SANS}`
+  ctx.fillText(`${p.client} · ${p.year}`, 40, SITE_HEIGHT - 40)
+  ctx.restore()
+  // The bar along the top stays put.
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, 60)
+  ctx.fillStyle = ink
+  ctx.globalAlpha = 0.12
+  ctx.fillRect(0, 60, w, 1)
+  ctx.globalAlpha = 1
+  ctx.font = `800 17px ${SANS}`
+  ctx.fillText(p.title, 40, 37)
+  ctx.font = `500 13px ${SANS}`
+  ctx.textAlign = "right"
+  ctx.fillText(p.site.sections.join("     "), w - 40, 36)
+  ctx.textAlign = "left"
+  // The cursor, drifting as if someone's reading.
+  const cx = w * 0.55 + Math.sin(t * 0.7) * w * 0.25
+  const cy = h * 0.55 + Math.cos(t * 0.9) * h * 0.2
+  ctx.fillStyle = "#ffffff"
+  ctx.strokeStyle = "#000000"
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(cx, cy)
+  ctx.lineTo(cx, cy + 22)
+  ctx.lineTo(cx + 6, cy + 16)
+  ctx.lineTo(cx + 11, cy + 26)
+  ctx.lineTo(cx + 15, cy + 24)
+  ctx.lineTo(cx + 10, cy + 14)
+  ctx.lineTo(cx + 17, cy + 14)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+}
+
+/** A frame of a channel's film on its own canvas: the pictures on the tape sleeves. */
+export function filmStill(project: Project, width = 480, height = 360, t = 1.6) {
+  const el = document.createElement("canvas")
+  el.width = width
+  el.height = height
+  films[project.film](el.getContext("2d")!, width, height, t, project)
+  return el
+}
+
 /**
  * Keeps the TV's canvas and paints it on demand. `paint` is cheap enough to
  * call every frame; it holds a scratch canvas for the film so the VHS damage
@@ -359,6 +498,15 @@ export function createScreen(width = 640, height = 480) {
   const nctx = noise.getContext("2d")!
   const noiseData = nctx.createImageData(noise.width, noise.height)
   let frozenAt = 0
+  const stills = new Map<string, HTMLCanvasElement>()
+  const stillOf = (project: Project) => {
+    let still = stills.get(project.id)
+    if (!still) {
+      still = filmStill(project, width, height)
+      stills.set(project.id, still)
+    }
+    return still
+  }
 
   const staticNoise = (amount: number, tint = 0) => {
     const d = noiseData.data
@@ -395,7 +543,7 @@ export function createScreen(width = 640, height = 480) {
     }[state.mode]
     if (state.mode !== "pause" || blink) pixelText(ctx, label, 36, 34, s)
     pixelText(ctx, "SP", width - 36, 34, s, "#f4f4ff", "right")
-    const ch = state.project ? `CH0${state.project.channel}` : "CH00"
+    const ch = state.project ? (state.show === "site" ? state.project.title.slice(0, 14) : `CH0${state.project.channel}`) : "CH00"
     pixelText(ctx, ch, 36, height - 66, s)
     if (state.project && state.mode !== "search" && state.mode !== "eject")
       pixelText(ctx, counter(state.position), width - 36, height - 66, s, "#f4f4ff", "right")
@@ -414,7 +562,22 @@ export function createScreen(width = 640, height = 480) {
       ctx.fillRect(0, 0, width, height)
       staticNoise(0.08)
       scanlines()
-      osd({ ...state, mode: state.mode === "search" ? "search" : state.mode === "eject" ? "eject" : "idle" }, now)
+      osd(
+        {
+          ...state,
+          mode: state.mode === "search" ? "search" : state.mode === "eject" ? "eject" : "idle",
+        },
+        now,
+      )
+      return
+    }
+    if (state.mode === "search" && state.show === "site") {
+      // The tape's going in: a blue screen while the heads find the picture.
+      ctx.fillStyle = "#2440c8"
+      ctx.fillRect(0, 0, width, height)
+      staticNoise(0.1)
+      scanlines()
+      osd({ ...state, mode: "play" }, now)
       return
     }
     if (state.mode === "search" || state.mode === "eject") {
@@ -427,7 +590,8 @@ export function createScreen(width = 640, height = 480) {
     }
     // Film time: paused tapes hold their frame (with a shiver); rewind and fast-forward race.
     if (state.mode !== "pause") frozenAt = state.position
-    films[state.project.film](fctx, width, height, frozenAt, state.project)
+    if (state.show === "site") paintSite(fctx, width, height, frozenAt, state.project, stillOf(state.project))
+    else films[state.project.film](fctx, width, height, frozenAt, state.project)
     const fast = state.mode === "rew" || state.mode === "ff"
     // VHS damage: shift thin bands sideways, harder while winding.
     const band = 6
