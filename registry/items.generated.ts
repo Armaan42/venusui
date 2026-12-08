@@ -44,12 +44,15 @@ import item_circular_text from "./items/circular-text.ts"
 import item_claw_machine from "./items/claw-machine.ts"
 import item_coffee_order_dial from "./items/coffee-order-dial.ts"
 import item_coin_flip from "./items/coin-flip.ts"
+import item_color_picker from "./items/color-picker.ts"
 import item_combobox from "./items/combobox.ts"
+import item_command_menu from "./items/command-menu.ts"
 import item_comment_thread from "./items/comment-thread.ts"
 import item_compass from "./items/compass.ts"
 import item_compose_refs from "./items/compose-refs.ts"
 import item_confetti_burst from "./items/confetti-burst.ts"
 import item_contact_01 from "./items/contact-01.ts"
+import item_context_menu from "./items/context-menu.ts"
 import item_cookie_consent from "./items/cookie-consent.ts"
 import item_copy_button from "./items/copy-button.ts"
 import item_corkboard from "./items/corkboard.ts"
@@ -158,6 +161,7 @@ import item_magnifier_loupe from "./items/magnifier-loupe.ts"
 import item_marquee_3d from "./items/marquee-3d.ts"
 import item_marquee from "./items/marquee.ts"
 import item_matchbox from "./items/matchbox.ts"
+import item_mention_input from "./items/mention-input.ts"
 import item_menu_01 from "./items/menu-01.ts"
 import item_meteors from "./items/meteors.ts"
 import item_metronome from "./items/metronome.ts"
@@ -177,6 +181,7 @@ import item_newtons_cradle from "./items/newtons-cradle.ts"
 import item_nixie_tubes from "./items/nixie-tubes.ts"
 import item_noise_background from "./items/noise-background.ts"
 import item_not_found_01 from "./items/not-found-01.ts"
+import item_notification_inbox from "./items/notification-inbox.ts"
 import item_notification_stack from "./items/notification-stack.ts"
 import item_number_stepper from "./items/number-stepper.ts"
 import item_number_ticker from "./items/number-ticker.ts"
@@ -220,6 +225,7 @@ import item_rating from "./items/rating.ts"
 import item_receipt_printer from "./items/receipt-printer.ts"
 import item_recipe_01 from "./items/recipe-01.ts"
 import item_release_01 from "./items/release-01.ts"
+import item_resizable_panels from "./items/resizable-panels.ts"
 import item_retro_calculator from "./items/retro-calculator.ts"
 import item_retro_grid from "./items/retro-grid.ts"
 import item_retro_tv from "./items/retro-tv.ts"
@@ -280,9 +286,11 @@ import item_theremin from "./items/theremin.ts"
 import item_thermostat from "./items/thermostat.ts"
 import item_ticket_punch from "./items/ticket-punch.ts"
 import item_tilt_card from "./items/tilt-card.ts"
+import item_time_picker from "./items/time-picker.ts"
 import item_timeline from "./items/timeline.ts"
 import item_toast_stack from "./items/toast-stack.ts"
 import item_toggle_switch from "./items/toggle-switch.ts"
+import item_tree_view from "./items/tree-view.ts"
 import item_trip_01 from "./items/trip-01.ts"
 import item_typewriter_machine from "./items/typewriter-machine.ts"
 import item_typewriter from "./items/typewriter.ts"
@@ -350,12 +358,15 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_claw_machine,
   item_coffee_order_dial,
   item_coin_flip,
+  item_color_picker,
   item_combobox,
+  item_command_menu,
   item_comment_thread,
   item_compass,
   item_compose_refs,
   item_confetti_burst,
   item_contact_01,
+  item_context_menu,
   item_cookie_consent,
   item_copy_button,
   item_corkboard,
@@ -464,6 +475,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_marquee_3d,
   item_marquee,
   item_matchbox,
+  item_mention_input,
   item_menu_01,
   item_meteors,
   item_metronome,
@@ -483,6 +495,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_nixie_tubes,
   item_noise_background,
   item_not_found_01,
+  item_notification_inbox,
   item_notification_stack,
   item_number_stepper,
   item_number_ticker,
@@ -526,6 +539,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_receipt_printer,
   item_recipe_01,
   item_release_01,
+  item_resizable_panels,
   item_retro_calculator,
   item_retro_grid,
   item_retro_tv,
@@ -586,9 +600,11 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_thermostat,
   item_ticket_punch,
   item_tilt_card,
+  item_time_picker,
   item_timeline,
   item_toast_stack,
   item_toggle_switch,
+  item_tree_view,
   item_trip_01,
   item_typewriter_machine,
   item_typewriter,
