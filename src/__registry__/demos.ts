@@ -15,6 +15,7 @@ export const demos: Record<string, DemoLoader> = {
   "aquarium": () => import("@/registry/default/examples/aquarium-demo"),
   "arc-globe": () => import("@/registry/default/examples/arc-globe-demo"),
   "area-chart": () => import("@/registry/default/examples/area-chart-demo"),
+  "artboard": () => import("@/registry/default/examples/artboard-demo"),
   "artist-01": () => import("@/registry/default/examples/artist-01-demo"),
   "audio-waveform": () => import("@/registry/default/examples/audio-waveform-demo"),
   "aurora-background": () => import("@/registry/default/examples/aurora-background-demo"),

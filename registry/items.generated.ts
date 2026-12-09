@@ -12,6 +12,7 @@ import item_approvals_01 from "./items/approvals-01.ts"
 import item_aquarium from "./items/aquarium.ts"
 import item_arc_globe from "./items/arc-globe.ts"
 import item_area_chart from "./items/area-chart.ts"
+import item_artboard from "./items/artboard.ts"
 import item_artist_01 from "./items/artist-01.ts"
 import item_audio_waveform from "./items/audio-waveform.ts"
 import item_aurora_background from "./items/aurora-background.ts"
@@ -318,6 +319,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_aquarium,
   item_arc_globe,
   item_area_chart,
+  item_artboard,
   item_artist_01,
   item_audio_waveform,
   item_aurora_background,
