@@ -118,6 +118,7 @@ export const demos: Record<string, DemoLoader> = {
   "grid-pattern": () => import("@/registry/default/examples/grid-pattern-demo"),
   "growing-plant": () => import("@/registry/default/examples/growing-plant-demo"),
   "gumball-machine": () => import("@/registry/default/examples/gumball-machine-demo"),
+  "halftone-folio": () => import("@/registry/default/examples/halftone-folio-demo"),
   "hero-01": () => import("@/registry/default/examples/hero-01-demo"),
   "hero-02": () => import("@/registry/default/examples/hero-02-demo"),
   "hero-03": () => import("@/registry/default/examples/hero-03-demo"),

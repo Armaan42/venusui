@@ -29,16 +29,30 @@ export function CommandBlock({ command, copyLabel = "Copy command", packageManag
 
   // A command wider than its box scrolls sideways; it then takes keyboard focus
   // so arrow keys can scroll it. Short commands stay out of the tab order.
+  // It starts focusable, because the width is only known after hydration, and a
+  // heavy page (or a heavy preview beside it) can delay that by seconds; until
+  // then a command that scrolls must still be reachable by keyboard.
   const preRef = React.useRef<HTMLPreElement>(null)
-  const [overflows, setOverflows] = React.useState(false)
+  const [overflows, setOverflows] = React.useState(true)
   React.useEffect(() => {
     const pre = preRef.current
     if (!pre) return
-    const check = () => setOverflows(pre.scrollWidth > pre.clientWidth + 1)
+    let live = true
+    const check = () => {
+      if (live) setOverflows(pre.scrollWidth > pre.clientWidth + 1)
+    }
     check()
     const observer = new ResizeObserver(check)
     observer.observe(pre)
-    return () => observer.disconnect()
+    // The box doesn't change size when the mono font arrives, but the text
+    // inside it gets wider, so check again once fonts have loaded.
+    document.fonts?.ready.then(check)
+    document.fonts?.addEventListener("loadingdone", check)
+    return () => {
+      live = false
+      observer.disconnect()
+      document.fonts?.removeEventListener("loadingdone", check)
+    }
   }, [shown])
 
   const line = (
