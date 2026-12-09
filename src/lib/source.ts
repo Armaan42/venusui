@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 
+import { cacheLife } from "next/cache"
+
 import { usageExamples, type UsageExampleInfo } from "@/__registry__/usage"
 import { entriesCss } from "@/registry/css"
 import { highlightCode, languageForPath, type CodeLanguage } from "@/lib/highlight"
@@ -53,24 +55,27 @@ function readProjectFile(relativePath: string) {
   return readFile(path.join(process.cwd(), "registry", relativePath.slice("registry/".length)), "utf8")
 }
 
+// Sources only change on deploy, so cache them for good ("max"). Without a
+// cacheLife the 15-minute default re-rendered every detail page on the server.
+
 /** Every source file a manual install needs (dependencies first), as the user receives them. */
 export async function getSourceFiles(name: string): Promise<CodeFile[]> {
   "use cache"
+  cacheLife("max")
   const item = getPreviewableItem(name)
   if (!item) return []
   const installed = getInstalledFiles(item)
   const entries = [...getInternalDependencies(item), item]
   const files = entries.flatMap((entry) => entry.files)
   return Promise.all(
-    files.map(async (file, index) =>
-      toCodeFile(installed[index]?.path ?? file.path, toInstalledSource(await readProjectFile(file.path)))
-    )
+    files.map(async (file, index) => toCodeFile(installed[index]?.path ?? file.path, toInstalledSource(await readProjectFile(file.path)))),
   )
 }
 
 /** The component's demo, shown as the usage example. */
 export async function getUsageExample(name: string): Promise<CodeFile | null> {
   "use cache"
+  cacheLife("max")
   const demoPath = `registry/default/examples/${name}-demo.tsx`
   try {
     const code = await readProjectFile(demoPath)
@@ -94,6 +99,7 @@ export interface UsageExample extends UsageExampleInfo {
  */
 export async function getUsageExamples(name: string): Promise<UsageExample[]> {
   "use cache"
+  cacheLife("max")
   const examples = usageExamples[name] ?? []
   return Promise.all(
     examples.map(async (example) => {
@@ -102,13 +108,14 @@ export async function getUsageExamples(name: string): Promise<UsageExample[]> {
       const used = [...code.matchAll(/["']@\/registry\/default\/ui\/([a-z0-9-]+)["']/g)].map((m) => m[1])
       const installs = [name, ...new Set(used.filter((n) => n !== name))]
       return { ...example, installs, file: await toCodeFile(`${example.slug}.tsx`, toInstalledSource(code)) }
-    })
+    }),
   )
 }
 
 /** CSS the item and its dependencies add to the global stylesheet, or null if none. */
 export async function getItemCss(name: string): Promise<CodeFile | null> {
   "use cache"
+  cacheLife("max")
   const item = getPreviewableItem(name)
   if (!item) return null
   const css = entriesCss([...getInternalDependencies(item), item])
@@ -118,5 +125,6 @@ export async function getItemCss(name: string): Promise<CodeFile | null> {
 /** Highlights a code snippet for docs pages, e.g. a config file. */
 export async function getSnippet(code: string, lang: CodeLanguage, label: string): Promise<CodeFile> {
   "use cache"
+  cacheLife("max")
   return toCodeFile(label, code, lang)
 }
