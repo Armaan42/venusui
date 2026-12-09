@@ -9,6 +9,7 @@ import item_animated_card from "./items/animated-card.ts"
 import item_animated_tabs from "./items/animated-tabs.ts"
 import item_announcement_bar from "./items/announcement-bar.ts"
 import item_approvals_01 from "./items/approvals-01.ts"
+import item_apsis from "./items/apsis.ts"
 import item_aquarium from "./items/aquarium.ts"
 import item_arc_globe from "./items/arc-globe.ts"
 import item_area_chart from "./items/area-chart.ts"
@@ -315,6 +316,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_animated_tabs,
   item_announcement_bar,
   item_approvals_01,
+  item_apsis,
   item_aquarium,
   item_arc_globe,
   item_area_chart,

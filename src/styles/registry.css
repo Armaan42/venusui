@@ -228,6 +228,29 @@
     }
   }
 }
+@keyframes apsis-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes apsis-marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes apsis-cue {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(300%);
+  }
+}
 @keyframes aquarium-sway {
   from {
     transform: rotate(-6deg);
