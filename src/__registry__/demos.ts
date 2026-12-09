@@ -12,6 +12,7 @@ export const demos: Record<string, DemoLoader> = {
   "animated-tabs": () => import("@/registry/default/examples/animated-tabs-demo"),
   "announcement-bar": () => import("@/registry/default/examples/announcement-bar-demo"),
   "approvals-01": () => import("@/registry/default/examples/approvals-01-demo"),
+  "apsis": () => import("@/registry/default/examples/apsis-demo"),
   "aquarium": () => import("@/registry/default/examples/aquarium-demo"),
   "arc-globe": () => import("@/registry/default/examples/arc-globe-demo"),
   "area-chart": () => import("@/registry/default/examples/area-chart-demo"),
