@@ -134,7 +134,7 @@ function GreenhousePreview() {
       <div className="mt-auto grid grid-cols-3 gap-[2cqw]">
         {classes.map(([day, name, seats]) => (
           <div key={name} className="rounded-[1.6cqw] bg-white/70 p-[2.2cqw] text-[2.3cqw]">
-            <div className="opacity-60">{day}</div>
+            <div className="opacity-80">{day}</div>
             <div className="mt-[0.6cqw] leading-tight font-semibold">{name}</div>
             <div className={cn("mt-[1.6cqw] font-medium", seats === "Full" ? "text-[#8a3b2a]" : "text-[#2f6a3c]")}>{seats}</div>
           </div>

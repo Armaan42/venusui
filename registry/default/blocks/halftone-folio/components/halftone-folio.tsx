@@ -191,6 +191,34 @@ function useSectionLinks(root: React.RefObject<HTMLElement | null>) {
   React.useEffect(() => {
     const element = root.current
     if (!element) return
+    // The glide is driven here, a step each frame, rather than left to the
+    // browser: a busy page can make the browser's own smooth scroll stop short
+    // of the section. The last step always lands on it. Scrolling, a key or a
+    // tap hands control straight back to the reader.
+    let stopGlide = () => {}
+    const glideTo = (target: HTMLElement) => {
+      stopGlide()
+      const from = window.scrollY
+      const end = () =>
+        Math.min(target.getBoundingClientRect().top + window.scrollY, document.documentElement.scrollHeight - window.innerHeight)
+      const duration = Math.min(1400, 450 + Math.abs(end() - from) * 0.12)
+      const started = performance.now()
+      const takeover = ["wheel", "touchstart", "keydown", "pointerdown"] as const
+      let frame = 0
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - started) / duration)
+        const eased = 1 - Math.pow(1 - progress, 3)
+        window.scrollTo({ top: from + (end() - from) * eased, behavior: "instant" })
+        frame = progress < 1 ? requestAnimationFrame(step) : (stop(), 0)
+      }
+      const stop = () => {
+        cancelAnimationFrame(frame)
+        takeover.forEach((name) => window.removeEventListener(name, stop))
+      }
+      takeover.forEach((name) => window.addEventListener(name, stop, { passive: true }))
+      frame = requestAnimationFrame(step)
+      stopGlide = stop
+    }
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
       const link = (event.target as Element).closest?.("a[href*='#']") as HTMLAnchorElement | null
@@ -200,13 +228,20 @@ function useSectionLinks(root: React.RefObject<HTMLElement | null>) {
       const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
       if (!target) return
       event.preventDefault()
-      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
+      // A link in the menu closes it first: while the menu is open the page
+      // behind can't take focus, and closing it would send focus back to the
+      // Menu button.
+      link.closest("dialog")?.close()
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) target.scrollIntoView({ block: "start" })
+      else glideTo(target)
       target.focus({ preventScroll: true })
       history.replaceState(null, "", url.hash)
     }
     element.addEventListener("click", click)
-    return () => element.removeEventListener("click", click)
+    return () => {
+      element.removeEventListener("click", click)
+      stopGlide()
+    }
   }, [root])
 }
 

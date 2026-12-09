@@ -2,7 +2,7 @@
 // the loader (full once, short after), the hero drawing its dots, the island over the hero and after
 // it, section links that move focus, the chrome letters lighting up, the services tabs and their
 // keyboard, copying the email, the projects page and its filters, phones (menu dialog, no sideways
-// scroll), reduced motion and the no-WebGL fallback.
+// scroll), reduced motion, software rendering and the no-WebGL fallback.
 // Usage: BASE_URL=http://localhost:3211 node tests/site/halftone-folio-check.mjs   (PAGES=0 skips the page sweep)
 import { chromium } from "playwright"
 import fs from "node:fs"
@@ -23,11 +23,27 @@ const snap = (p, file, opts = {}) =>
 const EMAIL = "hello@stderr.example"
 const SECTIONS = ["About", "Why me", "Work", "Services", "Contact"]
 
-// Headless Chromium draws WebGL in software only with these.
-const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+// The main run uses the machine's graphics card, the way most visitors see the page (Direct3D on
+// Windows; GPU=swiftshader forces software). A later section checks software rendering on its own.
+const SOFTWARE = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+const gpu = process.env.GPU ?? (process.platform === "win32" ? "d3d11" : "swiftshader")
+const args = gpu === "swiftshader" ? SOFTWARE : [`--use-angle=${gpu}`, "--enable-gpu", "--ignore-gpu-blocklist"]
 const b = await chromium.launch({ args })
-const open = async (url, opts = {}, browser = b) => {
+const chip = await (async () => {
+  const p = await b.newPage()
+  const name = await p.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2")
+    const info = gl?.getExtension("WEBGL_debug_renderer_info")
+    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "none"
+  })
+  await p.close()
+  return name
+})()
+const hardware = !/swiftshader|llvmpipe|software|none/i.test(chip)
+console.log(`graphics: ${chip}`)
+const open = async (url, { init, ...opts } = {}, browser = b) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts })
+  if (init) await ctx.addInitScript(init)
   const p = await ctx.newPage()
   const errors = []
   p.on("pageerror", (e) => errors.push(e.message))
@@ -56,6 +72,21 @@ const axe = async (p) => {
       ),
   )
 }
+// How long the loader itself ran, from its first tick to leaving the page. Hydrating can take
+// a while on a slow machine; that's not the loader's doing, so it isn't counted.
+const timeLoader = () => {
+  let start = 0
+  const watch = new MutationObserver(() => {
+    const loader = document.querySelector("[data-loader]")
+    if (loader && !start && loader.getAttribute("aria-label") !== "Loading, 0%") start = performance.now()
+    if (!loader && start) {
+      window.__loaderMs = Math.round(performance.now() - start)
+      watch.disconnect()
+    }
+  })
+  watch.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-label"] })
+}
+const loaderMs = (p) => p.evaluate(() => window.__loaderMs ?? -1)
 // The page is usable once the loader has gone.
 const loaded = (p) => p.waitForSelector("[data-loader]", { state: "detached", timeout: 90000 })
 // How many pixels of a canvas have ink on them.
@@ -139,7 +170,13 @@ if (process.env.PAGES !== "0")
   await p.waitForTimeout(1200)
   const name = island(p).getByRole("button", { name: /STDERR, Why me\. Open the menu/ })
   ok(await name.isVisible(), "island shrinks to the name and the current section")
-  ok(!(await links.first().isVisible()) || (await links.first().boundingBox())?.width < 2, "the section links fold away")
+  // The links keep their own size while folded; it's the list around them that closes to nothing.
+  ok(
+    (await island(p)
+      .locator("ul")
+      .evaluate((list) => list.getBoundingClientRect().width)) < 2,
+    "the section links fold away",
+  )
   await p.mouse.move(720, 34)
   await p.waitForTimeout(800)
   ok((await links.nth(2).boundingBox())?.width > 20, "hovering the island opens the links")
@@ -153,21 +190,25 @@ if (process.env.PAGES !== "0")
   await p.mouse.move(5, 600)
 
   // The chrome letters: drawn in 3D, dark low on the screen, lit as they come up.
+  if (!hardware) console.log("(no graphics card: the 3D letter checks expect the flat letters instead)")
   await scrollToId(p, "about", -860)
   await p.waitForTimeout(600)
   await scrollToId(p, "about", -640)
   const chrome = p.locator("[data-chrome]")
-  await p.waitForFunction(() => document.querySelector("[data-chrome]")?.dataset.chrome === "ready", null, { timeout: 90000 })
-  ok(true, "chrome letters render in 3D")
-  ok(
-    (await chrome.getAttribute("data-lit")) !== "full",
-    `low on the screen the letters aren't fully lit (${await chrome.getAttribute("data-lit")})`,
-  )
-  await snap(p, path.join(OUT, "chrome-dark.png"))
-  await scrollToId(p, "about", -40)
-  await p.waitForFunction(() => document.querySelector("[data-chrome]")?.dataset.lit === "full", null, { timeout: 30000 })
-  ok(true, "the letters light up as they scroll into view")
-  await snap(p, path.join(OUT, "chrome-lit.png"))
+  const want = hardware ? "ready" : "flat"
+  await p.waitForFunction((want) => document.querySelector("[data-chrome]")?.dataset.chrome === want, want, { timeout: 90000 })
+  ok(true, `chrome letters are ${want}`)
+  if (hardware) {
+    ok(
+      (await chrome.getAttribute("data-lit")) !== "full",
+      `low on the screen the letters aren't fully lit (${await chrome.getAttribute("data-lit")})`,
+    )
+    await snap(p, path.join(OUT, "chrome-dark.png"))
+    await scrollToId(p, "about", -40)
+    await p.waitForFunction(() => document.querySelector("[data-chrome]")?.dataset.lit === "full", null, { timeout: 30000 })
+    ok(true, "the letters light up as they scroll into view")
+    await snap(p, path.join(OUT, "chrome-lit.png"))
+  }
   ok((await p.locator("#about h2").innerText()).includes("Ida Varga"), "about has a heading")
   ok((await p.locator("#about li").count()) === 4, "four jobs in the experience list")
 
@@ -215,7 +256,15 @@ if (process.env.PAGES !== "0")
   await copy.click()
   await p.waitForTimeout(300)
   ok((await p.evaluate(() => navigator.clipboard.readText())) === EMAIL, "Copy puts the email on the clipboard")
-  ok((await copy.innerText()) === "Copied", "and says so")
+  // The clipboard answers in its own time, and the button's name changes with its text.
+  const copied = p.locator("#contact").getByRole("button", { name: "Copied" })
+  ok(
+    await copied.waitFor({ timeout: 3000 }).then(
+      () => true,
+      () => false,
+    ),
+    "and says so",
+  )
   await snap(p, path.join(OUT, "contact.png"))
 
   // Back to top lands on the hero.
@@ -225,10 +274,11 @@ if (process.env.PAGES !== "0")
   ok((await focusedId(p)) === "top", "and moves focus to the top")
 
   // A reload in the same visit only blinks the loader past.
+  await ctx.addInitScript(timeLoader)
   await p.reload({ waitUntil: "load" })
-  const again = Date.now()
   await loaded(p)
-  ok(Date.now() - again < 1500, `the loader only blinks past the second time (${Date.now() - again}ms)`)
+  const again = await loaderMs(p)
+  ok(again > 0 && again < 1000, `the loader only blinks past the second time (${again}ms)`)
   ok(errors.length === 0, `desktop errors ${errors.join(" | ")}`)
   await ctx.close()
 }
@@ -236,8 +286,16 @@ if (process.env.PAGES !== "0")
 // --- The projects page
 {
   const { ctx, p, errors } = await open(`${VIEW}?page=projects`)
-  await p.waitForTimeout(1500)
-  ok((await p.locator("h1").innerText()).includes("All projects"), "projects heading")
+  // The preview picks its page from the address once it hydrates, which a busy machine can slow down.
+  const heading = await p
+    .locator("h1", { hasText: "All projects" })
+    .waitFor({ timeout: 30000 })
+    .then(
+      () => true,
+      () => false,
+    )
+  ok(heading, "projects heading")
+  await p.waitForTimeout(800)
   ok((await p.locator("main article").count()) === 6, "six projects")
   const filter = (name) => p.getByRole("group", { name: "Show" }).getByRole("button", { name })
   ok((await filter("All").getAttribute("aria-pressed")) === "true", "All is pressed")
@@ -305,10 +363,10 @@ if (process.env.PAGES !== "0")
 
 // --- Reduced motion: a short loader and the name already typed.
 {
-  const { p, ctx, errors } = await open(VIEW, { reducedMotion: "reduce" })
-  const started = Date.now()
+  const { p, ctx, errors } = await open(VIEW, { reducedMotion: "reduce", init: timeLoader })
   await loaded(p)
-  ok(Date.now() - started < 2500, `reduced motion keeps the loader short (${Date.now() - started}ms)`)
+  const short = await loaderMs(p)
+  ok(short > 0 && short < 1500, `reduced motion keeps the loader short (${short}ms)`)
   await p.waitForTimeout(400)
   const early = await inked(p, "#top canvas")
   await p.waitForTimeout(1500)
@@ -332,6 +390,40 @@ if (process.env.PAGES !== "0")
   ok(errors.length === 0, `no-WebGL errors ${errors.join(" | ")}`)
   await ctx.close()
   await plain.close()
+}
+
+// --- Software rendering (no graphics card): flat letters, and the page keeps painting. Drawn in
+// software, the 3D letters' first frame took seconds and froze the page, glides included.
+{
+  const soft = await chromium.launch({ args: SOFTWARE })
+  const { p, ctx, errors } = await open(VIEW, {}, soft)
+  await loaded(p)
+  await scrollToId(p, "about", -300)
+  await p.waitForFunction(() => document.querySelector("[data-chrome]")?.dataset.chrome === "flat", null, { timeout: 30000 })
+  ok(true, "software rendering shows the flat letters")
+  await scrollToId(p, "contact", 200)
+  await p.waitForTimeout(1500)
+  await p.evaluate(() => {
+    window.__longest = 0
+    let last = performance.now()
+    const tick = (now) => {
+      window.__longest = Math.max(window.__longest, now - last)
+      last = now
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await p.getByRole("link", { name: /Back to top/ }).click()
+  await p.waitForTimeout(2500)
+  ok((await p.evaluate(() => scrollY)) < 4, `in software, Back to top still lands at the top (${await p.evaluate(() => scrollY)})`)
+  const longest = Math.round(await p.evaluate(() => window.__longest))
+  ok(longest < 1000, `in software, the page never stops painting for a second (${longest}ms)`)
+  const shot = Date.now()
+  await snap(p, path.join(OUT, "software-top.png"))
+  ok(Date.now() - shot < 20000, `in software, a screenshot doesn't stall (${Date.now() - shot}ms)`)
+  ok(errors.length === 0, `software errors ${errors.join(" | ")}`)
+  await ctx.close()
+  await soft.close()
 }
 
 await b.close()

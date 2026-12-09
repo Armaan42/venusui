@@ -5,7 +5,7 @@ import type * as THREE_NS from "three"
 
 import { cn } from "@/lib/utils"
 
-import { clamp01, easeInOut, fontOf, useReducedMotion } from "./halftone-folio-canvas"
+import { clamp01, easeInOut, fontOf, softwareRendering, useReducedMotion } from "./halftone-folio-canvas"
 import { traceWord } from "./halftone-folio-trace"
 
 /**
@@ -13,8 +13,9 @@ import { traceWord } from "./halftone-folio-trace"
  * comes up the screen, and the lights come on as you scroll it into view. The
  * letters are traced from the page's wide font, so any word works.
  *
- * Until the 3D version is ready (or if WebGL isn't there) the same word shows
- * as flat silver type.
+ * Until the 3D version is ready the same word shows as flat silver type, and
+ * it stays that way without WebGL or a graphics card: drawn in software, the
+ * first frame of the letters takes seconds and stalls the whole page.
  */
 export function ChromeWord({ word, className }: { word: string; className?: string }) {
   const host = React.useRef<HTMLDivElement>(null)
@@ -31,6 +32,13 @@ export function ChromeWord({ word, className }: { word: string; className?: stri
     let cleanup = () => {}
 
     ;(async () => {
+      // three.js needs WebGL 2, and logs errors when it can't get it; ask first.
+      const probe = document.createElement("canvas").getContext("webgl2")
+      probe?.getExtension("WEBGL_lose_context")?.loseContext()
+      if (!probe || softwareRendering()) {
+        setState("flat")
+        return
+      }
       let THREE: typeof THREE_NS
       let RoomEnvironment: typeof import("three/addons/environments/RoomEnvironment.js").RoomEnvironment
       try {
@@ -50,11 +58,7 @@ export function ChromeWord({ word, className }: { word: string; className?: stri
         setState("flat")
         return
       }
-      const gl = renderer.getContext()
-      const info = gl.getExtension("WEBGL_debug_renderer_info")
-      const chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ""
-      const software = /swiftshader|llvmpipe|software|basic render/i.test(chip)
-      renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, 2))
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.domElement.setAttribute("aria-hidden", "true")
@@ -91,10 +95,14 @@ export function ChromeWord({ word, className }: { word: string; className?: stri
       const pmrem = new THREE.PMREMGenerator(renderer)
       const environment = pmrem.fromScene(new RoomEnvironment(), 0.035).texture
       scene.environment = environment
-      // A clear lacquer over the metal on real graphics cards; plain metal on software rendering, which is far cheaper.
-      const material = software
-        ? new THREE.MeshStandardMaterial({ color: "#dfe2e8", metalness: 1, roughness: 0.16 })
-        : new THREE.MeshPhysicalMaterial({ color: "#dfe2e8", metalness: 1, roughness: 0.14, clearcoat: 0.5, clearcoatRoughness: 0.12 })
+      // Polished metal under a clear lacquer.
+      const material = new THREE.MeshPhysicalMaterial({
+        color: "#dfe2e8",
+        metalness: 1,
+        roughness: 0.14,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.12,
+      })
       const mesh = new THREE.Mesh(geometry, material)
       const pivot = new THREE.Group()
       pivot.add(mesh)

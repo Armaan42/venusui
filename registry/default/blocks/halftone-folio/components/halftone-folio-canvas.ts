@@ -25,6 +25,31 @@ export function useReducedMotion() {
   )
 }
 
+let software: boolean | undefined
+
+/**
+ * True when the browser has no graphics card to draw with (a virtual machine,
+ * a blocked driver, or WebGL turned off). Asked once, then remembered.
+ *
+ * Canvases are normally drawn by the graphics card. When it's emulated in
+ * software, a few canvases redrawing thousands of dots every frame swamp it,
+ * and every tab in the browser waits behind them. So those machines draw the
+ * dots on the CPU instead, at a lower frame rate.
+ */
+export function softwareRendering() {
+  if (software !== undefined) return software
+  try {
+    const gl = document.createElement("canvas").getContext("webgl")
+    if (!gl) return (software = true)
+    const info = gl.getExtension("WEBGL_debug_renderer_info")
+    const chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+    gl.getExtension("WEBGL_lose_context")?.loseContext()
+    return (software = /swiftshader|llvmpipe|software|basic render/i.test(chip))
+  } catch {
+    return (software = true)
+  }
+}
+
 export type Pointer = {
   /** Where the pointer is, in the canvas's CSS pixels. */
   x: number
@@ -58,7 +83,8 @@ type Frame = (ctx: CanvasRenderingContext2D, info: FrameInfo) => void
  * Runs `frame` on every animation frame while the canvas is on screen, with
  * the context scaled for the screen's pixel density. Pointer movement over
  * the canvas's parent element is tracked and eased. With reduced motion the
- * time stands still (`t` stays 0), but the pointer still works.
+ * time stands still (`t` stays 0), but the pointer still works. Without a
+ * graphics card it draws on the CPU, at 30 frames a second and 1x density.
  *
  * The canvas is cleared before each frame, unless `manual` is set: then the
  * frame paints over everything itself, and can skip a frame that would look
@@ -77,8 +103,11 @@ export function useDotCanvas(
 
   React.useEffect(() => {
     const canvas = ref.current
-    const ctx = canvas?.getContext("2d")
+    const slow = softwareRendering()
+    const ctx = canvas?.getContext("2d", slow ? { willReadFrequently: true } : undefined)
     if (!canvas || !ctx) return
+    // A little under 30fps' gap, so a frame that lands early isn't skipped.
+    const gap = slow ? 1000 / 30 - 4 : 0
     const area = pointerOn === "parent" ? (canvas.parentElement ?? canvas) : canvas
     const pointer: Pointer = { x: -9999, y: -9999, sx: -9999, sy: -9999, strength: 0, inside: false }
     let width = 0
@@ -91,7 +120,7 @@ export function useDotCanvas(
 
     const fit = () => {
       const rect = canvas.getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = slow ? 1 : Math.min(window.devicePixelRatio || 1, 2)
       width = Math.max(1, Math.round(rect.width))
       height = Math.max(1, Math.round(rect.height))
       canvas.width = Math.round(width * dpr)
@@ -102,6 +131,10 @@ export function useDotCanvas(
 
     const tick = (now: number) => {
       raf = 0
+      if (last && now - last < gap) {
+        if (visible && !document.hidden) raf = requestAnimationFrame(tick)
+        return
+      }
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0
       last = now
       if (!reduce) clock += dt
