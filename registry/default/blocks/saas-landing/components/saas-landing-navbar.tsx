@@ -57,7 +57,7 @@ export function SaasLandingNavbar() {
             "dark border-transparent bg-transparent text-foreground",
       )}
     >
-      <div className="mx-auto flex h-18 max-w-7xl items-center gap-10 px-6 lg:px-8">
+      <div className="mx-auto flex h-18 max-w-7xl items-center gap-4 px-6 lg:gap-10 lg:px-8">
         <a href="#" aria-label="Pulsewise home" className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <SaasLandingLogo />
         </a>

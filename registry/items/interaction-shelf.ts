@@ -18,7 +18,7 @@ export default defineItem({
   title: "Interaction Shelf",
   description:
     "An interaction library in a small 3D room: pull the lamp cord to light it, pick a numbered book and it flies off the shelf and opens into a live demo, from an endless photo wall to prints you can throw. Six original demos, a real-time clock and moonlight through the window.",
-  version: "0.1.0",
+  version: "0.1.1",
   releasedAt: "2026-11-25",
   categories: ["templates"],
   dependencies: ["three", "gsap", "motion", "lucide-react"],

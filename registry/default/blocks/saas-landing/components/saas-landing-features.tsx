@@ -74,7 +74,7 @@ const moreFeatures = [
 
 export function SaasLandingFeatures() {
   return (
-    <section id="features" aria-labelledby="saas-landing-features" className="scroll-mt-20 py-28 sm:py-40">
+    <section id="features" aria-labelledby="saas-landing-features" className="scroll-mt-20 overflow-x-clip py-28 sm:py-40">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <SaasLandingHeading
           id="saas-landing-features"
