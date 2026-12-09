@@ -93,7 +93,7 @@ export function ShelfScene({ handleRef, lampOn, onLampToggle, onPick, onHover, o
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.05
       renderer.shadowMap.enabled = !small
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap
+      renderer.shadowMap.type = THREE.PCFShadowMap
       renderer.domElement.style.width = "100%"
       renderer.domElement.style.height = "100%"
       renderer.domElement.setAttribute("aria-hidden", "true")

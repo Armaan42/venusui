@@ -24,7 +24,7 @@ export default defineItem({
   title: "SaaS Landing",
   description:
     "A spacious, animated marketing site for a product analytics startup: a dark, glowing hero whose dashboard settles into place, feature spotlights with live mockups, a customer story, pricing, FAQ and footer.",
-  version: "0.3.0",
+  version: "0.3.1",
   releasedAt: "2026-11-12",
   categories: ["templates"],
   registryDependencies: ["button", "input"],

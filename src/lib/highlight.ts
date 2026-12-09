@@ -5,6 +5,10 @@ export type CodeLanguage = "tsx" | "typescript" | "css" | "bash" | "json"
 
 const THEMES = { light: "github-light-default", dark: "github-dark-default" } as const
 
+// The light theme's comment grey (#6e7781) is 4.43:1 on our code background, just under AA.
+// GitHub's own light theme now uses #59636e, about 6:1.
+const COLOR_REPLACEMENTS = { [THEMES.light]: { "#6e7781": "#59636e", "#6E7781": "#59636e" } }
+
 // Server-only. Created once per process; the JavaScript regex engine avoids
 // loading WebAssembly in the build and serverless runtimes.
 let highlighter: Promise<Highlighter> | undefined
@@ -24,7 +28,7 @@ function getHighlighter() {
  */
 export async function highlightCode(code: string, lang: CodeLanguage): Promise<string> {
   const shiki = await getHighlighter()
-  return shiki.codeToHtml(code, { lang, themes: THEMES, defaultColor: false })
+  return shiki.codeToHtml(code, { lang, themes: THEMES, defaultColor: false, colorReplacements: COLOR_REPLACEMENTS })
 }
 
 export function languageForPath(filePath: string): CodeLanguage {
