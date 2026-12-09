@@ -414,6 +414,69 @@
     opacity: 1;
   }
 }
+@keyframes reaction-roll-up {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes reaction-roll-down {
+  from {
+    transform: translateY(-70%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes reaction-pop {
+  from {
+    transform: scale(0.94) translateY(-4px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes projector-flicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+@keyframes projector-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-12px, 8px);
+  }
+  50% {
+    transform: translate(10px, -14px);
+  }
+  75% {
+    transform: translate(-6px, -4px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes projector-jitter {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0.4px, -0.5px);
+  }
+}
 @keyframes fortune-cookie-crumbs {
   from {
     transform: translateY(0);
