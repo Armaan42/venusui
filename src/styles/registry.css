@@ -370,6 +370,14 @@
     transform: rotateX(340deg) rotateY(360deg);
   }
 }
+@keyframes cuckoo-swing {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
 @keyframes dartboard-thunk {
   from {
     transform: translate(10px, -14px) scale(1.15);
@@ -412,6 +420,14 @@
   40% {
     transform: translateY(-0.35em);
     opacity: 1;
+  }
+}
+@keyframes ferris-twinkle {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
   }
 }
 @keyframes fortune-cookie-crumbs {
@@ -529,6 +545,29 @@
     filter: none;
   }
 }
+@keyframes jack-wobble {
+  0% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(-14deg);
+  }
+  30% {
+    transform: rotate(11deg);
+  }
+  45% {
+    transform: rotate(-8deg);
+  }
+  60% {
+    transform: rotate(5deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
 @keyframes kitchen-timer-ring {
   0%, 100% {
     transform: rotate(0);
@@ -545,6 +584,62 @@
   to {
     opacity: 1;
     transform: scaleX(1);
+  }
+}
+@keyframes lighthouse-sweep {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  25%, 75% {
+    transform: scaleX(0.02);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scaleX(-1);
+    opacity: 1;
+  }
+}
+@keyframes lighthouse-flash {
+  0%, 18%, 32%, 100% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+@keyframes lighthouse-waves {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-160px);
+  }
+}
+@keyframes lighthouse-twinkle {
+  0%, 100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes lighthouse-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(150px);
+  }
+}
+@keyframes lighthouse-horn {
+  from {
+    transform: scale(0.4);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
   }
 }
 @keyframes like-pop {
@@ -566,6 +661,33 @@
   to {
     transform: translate(-50%, -50%) rotate(var(--burst-angle)) translateY(-14px) scale(0);
     opacity: 0;
+  }
+}
+@keyframes mailbox-unfold {
+  from {
+    transform: perspective(700px) rotateX(-70deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes marble-chime {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(9deg);
+  }
+  45% {
+    transform: rotate(-6deg);
+  }
+  70% {
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: rotate(0deg);
   }
 }
 @keyframes marquee {
