@@ -9,9 +9,8 @@ export const restaurant = {
 }
 
 export const intro = {
-  title: "Ninety seconds at the pass",
-  lede: "Table 12's mains are called at 20:14. Six cooks get four plates out in ninety seconds. Then you plate one.",
-  cue: "Scroll to watch service",
+  title: "Six cooks, four plates, ninety seconds.",
+  cue: "Scroll",
 }
 
 /** The clock on the wall when the story starts, in seconds after midnight (20:14:00). */
@@ -29,34 +28,13 @@ export interface Beat {
 }
 
 export const beats: Beat[] = [
-  {
-    at: 0,
-    text: "Table 12 have finished their starters. Ines, on the pass, calls their mains away: two hake, one lamb, one risotto.",
-  },
-  {
-    at: 8,
-    text: "Every station answers “Heard.” Theo, the commis, brings four warm plates from the hot cupboard and sets them under the lamps.",
-  },
-  {
-    at: 20,
-    text: "The lamb has rested eight minutes. Grill slices it into five and fans it out. Sauté lifts both hake, skin side up, straight from the pan.",
-  },
-  {
-    at: 41,
-    text: "Risotto waits for nobody, so it goes down last: loosened with stock, beaten with butter, spooned onto a warm plate.",
-  },
-  {
-    at: 58,
-    text: "Garnish crosses the line four times: herb oil on the hake, jus on the lamb, parmesan on the risotto. Each time she says “Behind.”",
-  },
-  {
-    at: 72,
-    text: "Ines checks every plate against the ticket, turns each so the main faces the guest, and wipes one rim again.",
-  },
-  {
-    at: 84,
-    text: "The runner takes all four at once and the ticket goes on the spike. Ninety seconds from the call.",
-  },
+  { at: 0, text: "Table 12's mains are called. Two hake, a lamb, a risotto." },
+  { at: 8, text: "Four warm plates go under the lamps." },
+  { at: 20, text: "The lamb is sliced. The hake come out skin side up." },
+  { at: 41, text: "Risotto goes down last. It waits for nobody." },
+  { at: 58, text: "Garnish crosses the line four times. “Behind.”" },
+  { at: 72, text: "Every plate is checked, and turned to face the guest." },
+  { at: 84, text: "The runner takes all four. Ninety seconds." },
 ]
 
 export interface PlatePart {

@@ -5,7 +5,7 @@ export default defineItem({
   type: "registry:block",
   title: "Dinner Rush",
   description:
-    "A restaurant's page told as ninety seconds of service. Scroll and the kitchen plays out from above: the ticket prints, six cooks get four mains onto the pass, and the runner takes them away, with the clock running and a line for each moment. Then you plate a dish yourself, against the clock.",
+    "A restaurant's page told as ninety seconds of service. Scroll and the kitchen plays out from above, at night, under the heat lamps: the ticket prints, six cooks get four mains onto the pass, and the runner takes them away, with the clock running in the corner and one short line for each moment. Then you plate a dish yourself, against the clock.",
   version: "0.1.0",
   releasedAt: "2026-12-10",
   categories: ["templates"],
@@ -39,7 +39,7 @@ export default defineItem({
     customization: [
       "The words live in `dinner-rush-data.ts`: the restaurant, the intro, the seven moments of service (each with the second it starts) and the five parts of the dish.",
       "Who goes where is in `PEOPLE` in `dinner-rush-scene.ts`: each person is a list of [second, x, y] points on a 1000 × 600 plan of the kitchen, and they ease from one to the next.",
-      "The palette is five colours in `palette`: paper `#f2ede4`, ink `#1f1c18`, grey text `#6b655c`, lines `#d6cdbd` and the accent `#c2410c`.",
+      "The palette is in `palette`: night `#121311` for the page, chalk `#ece6dc` for people, lines and text, grey `#9b958b`, and one accent, ember `#ff6b35`, for the heat lamps and the food. The plate you build is `plate` and `plateInk`.",
       "Pell & Marrow, its kitchen and everyone in it are made up, and the email uses the reserved `.example` domain.",
     ],
     accessibility: [

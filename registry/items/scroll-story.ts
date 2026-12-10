@@ -22,7 +22,8 @@ export default defineItem({
       {
         name: "beats",
         type: "{ from: number; to: number; content: ReactNode }[]",
-        description: "Text shown over the scene between two points of the story, as fractions from 0 to 1. A beat with `to: 1` stays up at the end.",
+        description:
+          "Text shown over the scene between two points of the story, as fractions from 0 to 1. A beat with `to: 1` stays up at the end.",
       },
       { name: "intro", type: "ReactNode", description: "Shown before the reader scrolls; fades out over the first 4% of the story." },
       { name: "length", type: "number", default: "6", description: "How long the story is, in screen heights. Longer means slower." },
@@ -31,6 +32,16 @@ export default defineItem({
         type: "boolean",
         default: "true",
         description: "Shows how far through the story the reader is, as a percentage.",
+      },
+      {
+        name: "formatProgress",
+        type: "(progress: number) => string",
+        description: "Text for the progress counter in place of the percentage, such as a clock that runs with the story.",
+      },
+      {
+        name: "progressClassName",
+        type: "string",
+        description: "Classes for the progress counter, e.g. `top-auto bottom-5 left-5` to move it.",
       },
       {
         name: "container",

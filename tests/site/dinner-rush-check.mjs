@@ -101,7 +101,7 @@ for (const docs of ["/components/scroll-story", "/blocks/scroll-story-01", "/tem
 /* ------------------------------------------------------- dinner rush story */
 {
   const { ctx, p, errors } = await open("/view/dinner-rush")
-  ok((await p.locator("h1").innerText()) === "Ninety seconds at the pass", "rush h1")
+  ok((await p.locator("h1").innerText()) === "Six cooks, four plates, ninety seconds.", "rush h1")
   ok((await p.locator("[data-slot=scroll-story] ol.sr-only li").count()) === 7, "rush: seven moments for screen readers")
   ok((await p.locator("[data-slot=scroll-story] ol.sr-only li").first().innerText()).startsWith("20:14:00"), "rush: list has times")
   ok((await p.locator("[data-story-beat]").first().getAttribute("aria-hidden")) === null, "rush: beats sit in an aria-hidden box")
@@ -114,6 +114,7 @@ for (const docs of ["/components/scroll-story", "/blocks/scroll-story-01", "/tem
   )
   ok((await p.locator("canvas").getAttribute("aria-hidden")) === "true", "rush: canvas is decoration")
   ok((await visibleBeat(p)) === "", "rush: no beat before scrolling")
+  ok((await p.locator("[data-story-progress]").innerText()) === "20:14:00", "rush: the corner clock starts at 20:14:00")
   ok(Number(await p.locator("[data-story-intro]").evaluate((n) => n.style.opacity || "1")) === 1, "rush: intro shown at the top")
 
   const start = await canvasHash(p)
@@ -127,6 +128,8 @@ for (const docs of ["/components/scroll-story", "/blocks/scroll-story-01", "/tem
   ok(new Set(seen.filter(Boolean)).size === 7, `rush: all seven beats show in turn (${seen.map((s) => s.slice(0, 8)).join(" / ")})`)
   ok(seen[0].startsWith("20:14:00") && seen[6].startsWith("20:15:24"), "rush: beats in order with their times")
   ok((await canvasHash(p)) !== start, "rush: the kitchen changes with scroll")
+  await scrub(p, 1)
+  ok((await p.locator("[data-story-progress]").innerText()) === "20:15:30", "rush: the corner clock ends at 20:15:30")
   // Scrubbing back gives the same frame as before: the scene is a function of the scroll position.
   await scrub(p, 0.3)
   const a = await canvasHash(p)

@@ -73,7 +73,7 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
     <section id={id} tabIndex={-1} aria-labelledby="plate-title" className={cn("outline-none", className)}>
       <div className="mx-auto grid max-w-5xl items-center gap-10 px-6 py-20 sm:py-28 md:grid-cols-2 md:gap-16">
         <div>
-          <h2 id="plate-title" className="text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
+          <h2 id="plate-title" className="text-4xl leading-tight font-normal tracking-tight text-balance sm:text-5xl">
             Now you plate one
           </h2>
           <p className="mt-4 max-w-md text-lg leading-relaxed" style={{ color: palette.muted }}>
@@ -92,12 +92,12 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
                   onClick={(event) => pick(partId, event.timeStamp)}
                   className={cn(
                     "inline-flex h-9 items-center justify-between gap-2 rounded-md border px-3 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                    on ? "border-transparent text-[#f2ede4]" : "border-[#1f1c18]/25 hover:bg-[#1f1c18]/5",
+                    on ? "border-transparent text-[#121311]" : "border-[#ece6dc]/25 hover:bg-[#ece6dc]/6",
                   )}
                   style={{
-                    backgroundColor: on ? palette.ink : undefined,
-                    ["--tw-ring-color" as string]: palette.accent,
-                    ["--tw-ring-offset-color" as string]: palette.paper,
+                    backgroundColor: on ? palette.chalk : undefined,
+                    ["--tw-ring-color" as string]: palette.ember,
+                    ["--tw-ring-offset-color" as string]: palette.night,
                   }}
                 >
                   {part.label}
@@ -107,15 +107,15 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
             })}
           </div>
           <div className="mt-6 flex min-h-9 items-center gap-4">
-            <span aria-hidden="true" className="text-2xl font-medium tabular-nums">
+            <span aria-hidden="true" className="text-2xl font-normal tabular-nums">
               {elapsed.toFixed(1)} s
             </span>
             {finishedAt !== null ? (
               <button
                 type="button"
                 onClick={reset}
-                className="inline-flex h-9 items-center gap-2 rounded-md border border-[#1f1c18]/25 px-3 text-sm font-medium outline-none hover:bg-[#1f1c18]/5 focus-visible:ring-2 focus-visible:ring-offset-2"
-                style={{ ["--tw-ring-color" as string]: palette.accent, ["--tw-ring-offset-color" as string]: palette.paper }}
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-[#ece6dc]/25 px-3 text-sm font-medium outline-none hover:bg-[#ece6dc]/6 focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{ ["--tw-ring-color" as string]: palette.ember, ["--tw-ring-offset-color" as string]: palette.night }}
               >
                 <RotateCcw aria-hidden="true" className="size-4" />
                 Plate another
@@ -128,21 +128,21 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
         </div>
 
         <svg viewBox="0 0 240 240" role="img" aria-label={plateLabel(placed, smudged)} className="mx-auto w-full max-w-sm">
-          <circle cx="120" cy="120" r="112" fill="#fbf8f3" stroke={palette.ink} strokeWidth="2" />
-          <circle cx="120" cy="120" r="84" fill="none" stroke={palette.line} strokeWidth="1.5" />
+          <circle cx="120" cy="120" r="112" fill={palette.plate} />
+          <circle cx="120" cy="120" r="84" fill="none" stroke="#ddd5c8" strokeWidth="1.5" />
           <g className={layer(has("puree"))}>
             <path
               d="M70 140 C 80 100, 130 92, 170 104 C 182 108, 180 122, 166 124 C 132 128, 100 132, 82 150 C 74 158, 64 152, 70 140 Z"
-              fill={palette.accent}
-              opacity="0.28"
+              fill={palette.ember}
+              opacity="0.3"
             />
           </g>
-          <g className={layer(has("leeks"))} fill={palette.ink}>
+          <g className={layer(has("leeks"))} fill={palette.plateInk}>
             {[0, 1, 2].map((index) => (
               <g key={index} transform={`translate(${92 + index * 22} ${104 + index * 4}) rotate(-18)`}>
                 <rect width="14" height="40" rx="6" opacity="0.85" />
-                <rect x="3" y="8" width="8" height="3" rx="1.5" fill="#fbf8f3" opacity="0.6" />
-                <rect x="3" y="20" width="8" height="3" rx="1.5" fill="#fbf8f3" opacity="0.6" />
+                <rect x="3" y="8" width="8" height="3" rx="1.5" fill={palette.plate} opacity="0.6" />
+                <rect x="3" y="20" width="8" height="3" rx="1.5" fill={palette.plate} opacity="0.6" />
               </g>
             ))}
           </g>
@@ -152,14 +152,14 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
               cy="118"
               rx="46"
               ry="22"
-              fill="#fbf8f3"
-              stroke={palette.ink}
+              fill={palette.plate}
+              stroke={palette.plateInk}
               strokeWidth="2"
               transform="rotate(-10 124 118)"
             />
-            <ellipse cx="124" cy="113" rx="36" ry="11" fill={palette.accent} transform="rotate(-10 124 113)" />
+            <ellipse cx="124" cy="113" rx="36" ry="11" fill={palette.ember} transform="rotate(-10 124 113)" />
           </g>
-          <g className={layer(has("oil"))} fill={palette.accent}>
+          <g className={layer(has("oil"))} fill={palette.ember}>
             {[
               [76, 112],
               [84, 160],
@@ -172,7 +172,7 @@ export function DinnerRushPlate({ id, className }: { id?: string; className?: st
               <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3.5" />
             ))}
           </g>
-          <g className={layer(smudged)} stroke={palette.muted} strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.5">
+          <g className={layer(smudged)} stroke="#8a8378" strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.5">
             <path d="M40 150 q 6 10 14 16" />
             <path d="M196 70 q -4 -6 -10 -10" />
           </g>

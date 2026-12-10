@@ -36,6 +36,10 @@ interface ScrollStoryProps extends Omit<React.ComponentProps<"section">, "childr
   length?: number
   /** Show how far through the story the reader is, as a percentage. */
   showProgress?: boolean
+  /** Text for the progress counter, e.g. a clock. Defaults to a percentage. */
+  formatProgress?: (progress: number) => string
+  /** Classes for the progress counter, to move or restyle it. It sits top right by default. */
+  progressClassName?: string
   /** Scrolling element the story lives in. Defaults to the page. */
   container?: React.RefObject<HTMLElement | null>
   /** Id of the element after the story; adds a "Skip the story" link for keyboard users. */
@@ -83,6 +87,8 @@ function ScrollStory({
   intro,
   length = 6,
   showProgress = true,
+  formatProgress,
+  progressClassName,
   container,
   skipTo,
   onProgress,
@@ -97,10 +103,12 @@ function ScrollStory({
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const drawRef = React.useRef(draw)
   const progressRef = React.useRef(onProgress)
+  const formatRef = React.useRef(formatProgress)
 
   React.useEffect(() => {
     drawRef.current = draw
     progressRef.current = onProgress
+    formatRef.current = formatProgress
   })
 
   React.useEffect(() => {
@@ -162,7 +170,7 @@ function ScrollStory({
       ctx.clearRect(0, 0, width, height)
       drawRef.current(ctx, { progress: shown, width, height, reducedMotion: reduced, style: computed })
 
-      if (counter) counter.textContent = `${Math.round(shown * 100)}%`
+      if (counter) counter.textContent = formatRef.current ? formatRef.current(shown) : `${Math.round(shown * 100)}%`
       if (introBox) {
         const out = span(shown, 0, 0.04)
         introBox.style.opacity = String(1 - out)
@@ -244,8 +252,12 @@ function ScrollStory({
           </div>
         ) : null}
         {showProgress ? (
-          <span aria-hidden="true" data-story-progress className="absolute top-3 right-4 z-10 text-xs tabular-nums">
-            0%
+          <span
+            aria-hidden="true"
+            data-story-progress
+            className={cn("absolute top-3 right-4 z-10 text-xs tabular-nums", progressClassName)}
+          >
+            {formatProgress ? formatProgress(0) : "0%"}
           </span>
         ) : null}
       </div>

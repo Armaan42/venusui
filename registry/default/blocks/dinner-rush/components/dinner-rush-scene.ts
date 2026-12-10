@@ -2,11 +2,16 @@ import { SERVICE_SECONDS, START_CLOCK, STORY_FROM, STORY_TO } from "@/registry/d
 import { easeInOut, fitScene, mix, span, type ScrollStoryFrame } from "@/registry/default/ui/scroll-story"
 
 export const palette = {
-  paper: "#f2ede4",
-  ink: "#1f1c18",
-  muted: "#6b655c",
-  line: "#d6cdbd",
-  accent: "#c2410c",
+  /** The page and the kitchen floor. */
+  night: "#121311",
+  /** People, structure and text. */
+  chalk: "#ece6dc",
+  muted: "#9b958b",
+  hairline: "rgba(236, 230, 220, 0.18)",
+  /** The heat lamps and the food: the one accent. */
+  ember: "#ff6b35",
+  plate: "#f4efe7",
+  plateInk: "#1f1c18",
 }
 
 /**
@@ -16,12 +21,6 @@ export const palette = {
 const W = 1000
 const H = 600
 const COUNTER = { top: 80, bottom: 160 }
-const STATIONS = [
-  { name: "Grill", x: 170 },
-  { name: "Sauté", x: 380 },
-  { name: "Stove", x: 590 },
-  { name: "Garnish", x: 800 },
-]
 const PASS = { left: 250, right: 750, top: 444, bottom: 500 }
 const PLATES = [
   { x: 350, dish: "lamb" as const, turn: 0.9 },
@@ -103,7 +102,7 @@ const PEOPLE: Record<string, Key[]> = {
     [80, 500, 660],
     [84, 500, 536],
     [86, 500, 536],
-    [90, 500, 660],
+    [90, 500, 596],
   ],
 }
 
@@ -144,112 +143,91 @@ export function clockAt(seconds: number) {
   return parts.map((part) => String(part).padStart(2, "0")).join(":")
 }
 
-export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, height, style }: ScrollStoryFrame) {
-  const narrow = width < 1024
+export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, height }: ScrollStoryFrame) {
+  const narrow = width < 768
+  // The kitchen sits in the middle, leaving the bottom of the screen for the line of text.
   const box = narrow
-    ? { x: 12, y: 120, width: width - 24, height: Math.max(160, height - 410) }
-    : { x: width * 0.36, y: 88, width: width * 0.64 - 48, height: height - 150 }
+    ? { x: 16, y: 88, width: width - 32, height: Math.max(180, height - 88 - 210) }
+    : { x: 64, y: 80, width: width - 128, height: Math.max(220, height - 80 - 180) }
   const fit = fitScene(box, W, H)
-  const k = Math.max(fit.scale, 0.55)
+  const k = Math.max(fit.scale, 0.5)
   const X = (x: number) => fit.x + x * fit.scale
   const Y = (y: number) => fit.y + y * fit.scale
   const S = (size: number) => size * k
-  const font = (weight: number, size: number) => `${weight} ${size}px ${style.fontFamily}`
   const s = secondsAt(progress)
   const done = (at: number) => s >= at
-  const { ink, muted, line, paper, accent } = palette
+  const { night, chalk, hairline, ember } = palette
+  const ring = (x: number, y: number, radius: number) => {
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+  }
 
   ctx.lineCap = "round"
   ctx.lineJoin = "round"
-  ctx.textBaseline = "alphabetic"
 
-  // Back counter, split into stations.
-  ctx.lineWidth = 2
-  ctx.strokeStyle = ink
+  // The heat lamps over the pass, brightening as service starts.
+  const lamps = 0.55 + 0.45 * span(progress, 0, STORY_FROM)
+  for (const plate of PLATES) {
+    const glow = ctx.createRadialGradient(X(plate.x), Y(PLATE_Y), 0, X(plate.x), Y(PLATE_Y), S(78))
+    glow.addColorStop(0, `rgba(255, 107, 53, ${0.26 * lamps})`)
+    glow.addColorStop(1, "rgba(255, 107, 53, 0)")
+    ctx.fillStyle = glow
+    ctx.fillRect(X(plate.x) - S(80), Y(PLATE_Y) - S(80), S(160), S(160))
+  }
+
+  // Structure in hairlines: the back counter and its stations, the hot cupboard, the pass, the printer and the spike.
+  ctx.strokeStyle = hairline
+  ctx.lineWidth = 1
   ctx.strokeRect(X(70), Y(COUNTER.top), (W - 140) * fit.scale, (COUNTER.bottom - COUNTER.top) * fit.scale)
-  ctx.strokeStyle = line
   for (const split of [275, 485, 695]) {
     ctx.beginPath()
-    ctx.moveTo(X(split), Y(COUNTER.top) + 1)
-    ctx.lineTo(X(split), Y(COUNTER.bottom) - 1)
+    ctx.moveTo(X(split), Y(COUNTER.top))
+    ctx.lineTo(X(split), Y(COUNTER.bottom))
     ctx.stroke()
   }
-  ctx.fillStyle = muted
-  ctx.textAlign = "center"
-  ctx.font = font(500, narrow ? 10 : 12)
-  for (const station of STATIONS) ctx.fillText(station.name, X(station.x), Y(COUNTER.top) - S(10))
-
-  // Hot cupboard, with the stack of plates going down as Theo takes four.
-  ctx.strokeStyle = ink
   ctx.strokeRect(X(940), Y(260), 40 * fit.scale, 140 * fit.scale)
-  ctx.fillStyle = muted
-  ctx.save()
-  ctx.translate(X(960), Y(250))
-  ctx.textAlign = "center"
-  ctx.fillText("Plates", 0, -S(2))
-  ctx.restore()
-  const taken = done(8.5) ? 4 : 0
-  for (let index = 0; index < 8 - taken; index++) {
-    ctx.strokeStyle = line
+  const stack = done(8.5) ? 4 : 8
+  for (let index = 0; index < stack; index++) {
     ctx.beginPath()
-    ctx.moveTo(X(946), Y(388 - index * 14))
-    ctx.lineTo(X(974), Y(388 - index * 14))
+    ctx.moveTo(X(948), Y(388 - index * 14))
+    ctx.lineTo(X(972), Y(388 - index * 14))
     ctx.stroke()
   }
-
-  // The pass, its lamps, the printer and the spike.
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 2
   ctx.strokeRect(X(PASS.left), Y(PASS.top), (PASS.right - PASS.left) * fit.scale, (PASS.bottom - PASS.top) * fit.scale)
-  // Warm light from the lamps over the pass.
-  ctx.fillStyle = accent
-  ctx.globalAlpha = 0.1
-  for (const plate of PLATES) ctx.fillRect(X(plate.x - 42), Y(PASS.top) + 1, 84 * fit.scale, (PASS.bottom - PASS.top) * fit.scale - 2)
-  ctx.globalAlpha = 1
-  ctx.fillStyle = ink
-  ctx.fillRect(X(206), Y(PASS.top + 2), 34 * fit.scale, 36 * fit.scale)
-  ctx.strokeStyle = ink
+  ctx.strokeRect(X(206), Y(PASS.top + 4), 32 * fit.scale, 32 * fit.scale)
   ctx.beginPath()
   ctx.moveTo(X(800), Y(PASS.bottom - 4))
   ctx.lineTo(X(800), Y(PASS.top - 30))
   ctx.stroke()
-  ctx.fillStyle = muted
-  ctx.textAlign = "left"
-  ctx.fillText("Pass", X(PASS.left), Y(PASS.bottom) + S(20))
-
-  // The ticket: printed, read by Ines, pinned to the rail, then spiked at the end.
-  const printed = span(s, 0, 2)
-  if (printed > 0) {
-    let tx = 223
-    let ty = PASS.bottom + 2
-    const toRail = easeInOut(span(s, 3, 4.5))
-    tx = mix(tx, 300, toRail)
-    ty = mix(ty, PASS.top - 40, toRail)
-    const toSpike = easeInOut(span(s, 86, 89))
-    tx = mix(tx, 800, toSpike)
-    ty = mix(ty, PASS.top - 22, toSpike)
-    const tall = 46 * printed
-    ctx.fillStyle = paper
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.rect(X(tx - 13), Y(ty), 26 * fit.scale, tall * fit.scale)
-    ctx.fill()
+  for (const x of [380, 590]) {
+    ring(X(x), Y(120), S(22))
     ctx.stroke()
-    ctx.fillStyle = accent
-    for (let row = 0; row < 4 && (row + 1) * 9 < tall; row++)
-      ctx.fillRect(X(tx - 8), Y(ty + 8 + row * 9), (row === 0 ? 16 : 12) * fit.scale, 2.5 * k)
   }
 
-  // Ines calls the ticket; each station answers.
+  // The ticket: printed, carried to the rail by Ines, spiked at the end.
+  const printed = span(s, 0, 2)
+  if (printed > 0) {
+    const toRail = easeInOut(span(s, 3, 4.5))
+    const toSpike = easeInOut(span(s, 86, 89))
+    const tx = mix(mix(222, 300, toRail), 800, toSpike)
+    const ty = mix(mix(PASS.bottom + 2, PASS.top - 40, toRail), PASS.top - 22, toSpike)
+    const tall = 44 * printed
+    ctx.fillStyle = chalk
+    ctx.fillRect(X(tx - 12), Y(ty), 24 * fit.scale, tall * fit.scale)
+    ctx.fillStyle = night
+    for (let row = 0; row < 4 && (row + 1) * 9 < tall; row++)
+      ctx.fillRect(X(tx - 7), Y(ty + 8 + row * 9), (row ? 10 : 14) * fit.scale, Math.max(1, 2 * fit.scale))
+  }
+
+  // Ines calls it; each station answers with a pulse.
   const call = span(s, 4.5, 8)
   const fadeCall = 1 - span(s, 9, 11)
   if (call > 0 && fadeCall > 0) {
     const from = place(PEOPLE.ines, s)
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 1.5
-    ctx.setLineDash([S(4), S(6)])
-    ctx.globalAlpha = fadeCall
+    ctx.strokeStyle = ember
+    ctx.lineWidth = 1
+    ctx.setLineDash([S(3), S(7)])
+    ctx.globalAlpha = 0.8 * fadeCall
     for (const who of ["grill", "saute", "stove", "garnish", "commis"]) {
       const to = place(PEOPLE[who], s)
       ctx.beginPath()
@@ -260,54 +238,37 @@ export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, he
     ctx.setLineDash([])
     ctx.globalAlpha = 1
   }
-  const heard = Math.min(span(s, 7.5, 8.5), 1 - span(s, 12, 14))
-  if (heard > 0) {
-    ctx.globalAlpha = heard
-    ctx.fillStyle = ink
-    ctx.font = font(500, narrow ? 10 : 12)
-    ctx.textAlign = "center"
-    for (const who of ["grill", "saute", "stove", "garnish"]) {
-      const at = place(PEOPLE[who], s)
-      ctx.fillText("Heard", X(at.x), Y(at.y) + S(30))
-    }
-    const theo = place(PEOPLE.commis, s)
-    ctx.fillText("Heard", X(theo.x), Y(theo.y) + S(30))
+  const pulse = (x: number, y: number, t: number) => {
+    if (t <= 0 || t >= 1) return
+    ctx.strokeStyle = ember
+    ctx.lineWidth = 1.5
+    ctx.globalAlpha = 1 - t
+    ring(x, y, S(12 + 16 * t))
+    ctx.stroke()
     ctx.globalAlpha = 1
   }
 
-  // Food waiting at the stations until it's picked up.
-  if (!done(PICKED_UP.lamb)) {
-    const sliced = Math.floor(span(s, 20, 27) * 5)
-    drawLamb(X(170), Y(120), S(1), 0, sliced)
-  }
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.arc(X(380), Y(120), S(24), 0, Math.PI * 2)
-  ctx.stroke()
+  // Food waiting at the stations.
+  if (!done(PICKED_UP.lamb)) drawLamb(X(170), Y(120), S(1), 0, Math.floor(span(s, 20, 27) * 5))
   if (!done(PICKED_UP.hake)) {
-    drawHake(X(372), Y(112), S(0.8), -0.3)
-    drawHake(X(388), Y(128), S(0.8), -0.3)
+    drawHake(X(372), Y(113), S(0.75), -0.3)
+    drawHake(X(388), Y(127), S(0.75), -0.3)
   }
-  ctx.beginPath()
-  ctx.arc(X(590), Y(120), S(24), 0, Math.PI * 2)
-  ctx.stroke()
   if (!done(PICKED_UP.risotto)) drawRisotto(X(590), Y(120), S(0.9), false)
 
-  // Plates on the pass, then carried off by the runner.
+  // Plates on the pass, then away with the runner.
   const away = easeInOut(span(s, 86, 89.5))
   PLATES.forEach((plate, index) => {
     const down = span(s, PLATE_DOWN[index] - 0.6, PLATE_DOWN[index])
     if (down <= 0 || away >= 1) return
     const px = X(mix(plate.x, 500 + (index - 1.5) * 18, away))
-    const py = Y(mix(PLATE_Y, 640, away))
-    const radius = S(26) * (0.7 + 0.3 * down)
-    ctx.globalAlpha = down * (1 - span(s, 89, 89.5))
-    ctx.fillStyle = paper
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(px, py, radius, 0, Math.PI * 2)
+    // They leave with the runner and fade before reaching the edge of the drawing.
+    const py = Y(mix(PLATE_Y, 580, away))
+    ctx.globalAlpha = down * (1 - span(s, 87.5, 89.5))
+    ctx.fillStyle = night
+    ctx.strokeStyle = chalk
+    ctx.lineWidth = 1.5
+    ring(px, py, S(25) * (0.75 + 0.25 * down))
     ctx.fill()
     ctx.stroke()
     if (done(FOOD_DOWN[index])) {
@@ -316,96 +277,80 @@ export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, he
       else if (plate.dish === "hake") drawHake(px, py, S(1), turn)
       else drawRisotto(px, py, S(1), done(GARNISH_DOWN[index]))
       if (done(GARNISH_DOWN[index]) && plate.dish !== "risotto") {
-        ctx.fillStyle = plate.dish === "lamb" ? ink : accent
+        ctx.fillStyle = plate.dish === "lamb" ? chalk : ember
         for (const angle of [0.4, 1.9, 3.3, 4.8]) {
-          ctx.beginPath()
-          ctx.arc(px + Math.cos(angle + turn) * S(17), py + Math.sin(angle + turn) * S(17), S(2), 0, Math.PI * 2)
+          ring(px + Math.cos(angle + turn) * S(17), py + Math.sin(angle + turn) * S(17), S(1.8))
           ctx.fill()
         }
       }
     }
     const checked = span(s, CHECKED[index], CHECKED[index] + 0.4)
     if (checked > 0 && away <= 0) {
-      ctx.strokeStyle = accent
-      ctx.lineWidth = 2.5
+      ctx.strokeStyle = ember
+      ctx.lineWidth = 1.5
       ctx.beginPath()
-      ctx.moveTo(px - S(6), py + S(38))
-      ctx.lineTo(px - S(1), py + S(43))
-      ctx.lineTo(px + S(8), py + S(33) + S(10) * (1 - checked))
+      ctx.moveTo(px - S(5), py + S(38))
+      ctx.lineTo(px - S(1), py + S(42))
+      ctx.lineTo(px + S(7), py + S(33) + S(9) * (1 - checked))
       ctx.stroke()
     }
     ctx.globalAlpha = 1
   })
 
-  // People. Cooks carry what they're taking to the pass.
-  const people = Object.entries(PEOPLE)
-  for (const [who, keys] of people) {
+  // People, each with a faint trail while they move. Cooks carry what they're taking to the pass.
+  for (const [who, keys] of Object.entries(PEOPLE)) {
     // The runner only comes into the drawing when he comes for the plates.
-    const seen = who === "runner" ? span(s, 79.5, 81) * (1 - span(s, 89, 90)) : 1
+    const seen = who === "runner" ? span(s, 79.5, 81) * (1 - span(s, 88, 90)) : 1
     if (seen <= 0) continue
-    ctx.globalAlpha = seen
     const at = place(keys, s)
     const x = X(at.x)
     const y = Y(at.y)
+    for (const [lag, alpha] of [
+      [1.1, 0.07],
+      [0.55, 0.16],
+    ]) {
+      const then = place(keys, Math.max(0, s - lag))
+      if (Math.hypot(then.x - at.x, then.y - at.y) < 2) continue
+      ctx.globalAlpha = alpha * seen
+      ctx.fillStyle = chalk
+      ring(X(then.x), Y(then.y), S(10))
+      ctx.fill()
+    }
+    ctx.globalAlpha = seen
     if (who === "grill" && done(PICKED_UP.lamb) && !done(FOOD_DOWN[0])) drawLamb(x + S(18), y - S(6), S(0.7), 0, 5)
     if (who === "saute" && done(PICKED_UP.hake) && !done(FOOD_DOWN[2])) {
-      drawHake(x + S(18), y - S(10), S(0.7), 0)
-      if (!done(FOOD_DOWN[1])) drawHake(x + S(18), y + S(4), S(0.7), 0)
+      drawHake(x + S(18), y - S(10), S(0.65), 0)
+      if (!done(FOOD_DOWN[1])) drawHake(x + S(18), y + S(4), S(0.65), 0)
     }
     if (who === "stove" && done(PICKED_UP.risotto) && !done(FOOD_DOWN[3])) drawRisotto(x + S(18), y - S(4), S(0.6), false)
     if (who === "commis" && done(8.5) && !done(PLATE_DOWN[0])) {
+      ctx.strokeStyle = chalk
+      ctx.lineWidth = 1
       const left = PLATE_DOWN.filter((time) => !done(time)).length
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 1.5
       for (let index = 0; index < left; index++) {
-        ctx.beginPath()
-        ctx.arc(x + S(20), y - S(4) - index * S(3), S(11), 0, Math.PI * 2)
+        ring(x + S(20), y - S(4) - index * S(3), S(10))
         ctx.stroke()
       }
     }
-    ctx.fillStyle = who === "runner" ? paper : ink
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.arc(x, y, S(11), 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
+    ctx.fillStyle = chalk
+    ctx.strokeStyle = chalk
+    ctx.lineWidth = 1.5
+    ring(x, y, S(who === "runner" ? 9 : 10))
+    if (who === "runner") ctx.stroke()
+    else ctx.fill()
     ctx.globalAlpha = 1
-    if (who === "ines" || who === "commis") {
-      ctx.fillStyle = muted
-      ctx.font = font(500, narrow ? 10 : 12)
-      // Ines's name to her right, Theo's to his left, away from the cupboard.
-      ctx.textAlign = who === "ines" ? "left" : "right"
-      ctx.fillText(who === "ines" ? "Ines" : "Theo", x + (who === "ines" ? S(18) : -S(18)), y + S(4))
-    }
+    if (who !== "ines" && who !== "runner") pulse(x, y, span(s, 7.6, 9.2))
     if (who === "garnish") {
-      const behind = Math.max(Math.min(span(s, 59, 59.5), 1 - span(s, 61, 61.5)), Math.min(span(s, 66, 66.5), 1 - span(s, 67.5, 68)))
-      if (behind > 0) {
-        ctx.globalAlpha = behind
-        ctx.fillStyle = accent
-        ctx.font = font(600, narrow ? 11 : 13)
-        ctx.textAlign = "center"
-        ctx.fillText("Behind", x, y - S(20))
-        ctx.globalAlpha = 1
-      }
+      pulse(x, y, span(s, 59, 60.5))
+      pulse(x, y, span(s, 66.2, 67.7))
     }
   }
-
-  // The clock and the table.
-  const clock = narrow ? { x: width - 16, y: 96 } : { x: X(W), y: Y(28) }
-  ctx.fillStyle = ink
-  ctx.textAlign = "right"
-  ctx.font = font(600, narrow ? 20 : 28)
-  ctx.fillText(clockAt(s), clock.x, clock.y)
-  ctx.fillStyle = muted
-  ctx.font = font(500, narrow ? 11 : 13)
-  ctx.fillText("Table 12, four mains", clock.x, clock.y + (narrow ? 17 : 22))
 
   function drawLamb(x: number, y: number, scale: number, turn: number, slices: number) {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(turn)
-    ctx.fillStyle = accent
+    ctx.fillStyle = ember
     if (slices === 0) {
       ctx.beginPath()
       ctx.roundRect(-16 * scale, -6 * scale, 32 * scale, 12 * scale, 5 * scale)
@@ -431,14 +376,11 @@ export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, he
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(turn)
-    ctx.fillStyle = paper
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1.5
+    ctx.fillStyle = chalk
     ctx.beginPath()
     ctx.ellipse(0, 0, 15 * scale, 7 * scale, 0, 0, Math.PI * 2)
     ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = accent
+    ctx.fillStyle = ember
     ctx.beginPath()
     ctx.ellipse(0, -1.5 * scale, 11 * scale, 3.5 * scale, 0, 0, Math.PI * 2)
     ctx.fill()
@@ -446,14 +388,14 @@ export function drawKitchen(ctx: CanvasRenderingContext2D, { progress, width, he
   }
 
   function drawRisotto(x: number, y: number, scale: number, parmesan: boolean) {
-    ctx.fillStyle = accent
-    ctx.globalAlpha *= 0.55
-    ctx.beginPath()
-    ctx.arc(x, y, 14 * scale, 0, Math.PI * 2)
+    const alpha = ctx.globalAlpha
+    ctx.fillStyle = ember
+    ctx.globalAlpha = alpha * 0.6
+    ring(x, y, 14 * scale)
     ctx.fill()
-    ctx.globalAlpha /= 0.55
+    ctx.globalAlpha = alpha
     if (!parmesan) return
-    ctx.fillStyle = ink
+    ctx.fillStyle = chalk
     for (const [dx, dy] of [
       [-5, -3],
       [4, -5],
