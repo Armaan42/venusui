@@ -39,6 +39,7 @@ import item_card_stack from "./items/card-stack.ts"
 import item_carousel_3d from "./items/carousel-3d.ts"
 import item_cassette_player from "./items/cassette-player.ts"
 import item_changelog_01 from "./items/changelog-01.ts"
+import item_changeover from "./items/changeover.ts"
 import item_chat_thread from "./items/chat-thread.ts"
 import item_circular_text from "./items/circular-text.ts"
 import item_claw_machine from "./items/claw-machine.ts"
@@ -199,6 +200,7 @@ import item_photo_folder from "./items/photo-folder.ts"
 import item_photo_stack from "./items/photo-stack.ts"
 import item_piano from "./items/piano.ts"
 import item_piggy_bank from "./items/piggy-bank.ts"
+import item_pit_stop from "./items/pit-stop.ts"
 import item_pixel_image_trail from "./items/pixel-image-trail.ts"
 import item_podcast_01 from "./items/podcast-01.ts"
 import item_portfolio_01 from "./items/portfolio-01.ts"
@@ -236,6 +238,8 @@ import item_scramble_text from "./items/scramble-text.ts"
 import item_scratch_card from "./items/scratch-card.ts"
 import item_scroll_device from "./items/scroll-device.ts"
 import item_scroll_progress from "./items/scroll-progress.ts"
+import item_scroll_story_01 from "./items/scroll-story-01.ts"
+import item_scroll_story from "./items/scroll-story.ts"
 import item_segmented_control from "./items/segmented-control.ts"
 import item_service_bell from "./items/service-bell.ts"
 import item_shimmer_button from "./items/shimmer-button.ts"
@@ -345,6 +349,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_carousel_3d,
   item_cassette_player,
   item_changelog_01,
+  item_changeover,
   item_chat_thread,
   item_circular_text,
   item_claw_machine,
@@ -505,6 +510,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_photo_stack,
   item_piano,
   item_piggy_bank,
+  item_pit_stop,
   item_pixel_image_trail,
   item_podcast_01,
   item_portfolio_01,
@@ -542,6 +548,8 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_scratch_card,
   item_scroll_device,
   item_scroll_progress,
+  item_scroll_story_01,
+  item_scroll_story,
   item_segmented_control,
   item_service_bell,
   item_shimmer_button,
