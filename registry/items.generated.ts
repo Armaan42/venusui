@@ -72,6 +72,7 @@ import item_delete_account_01 from "./items/delete-account-01.ts"
 import item_depth_card from "./items/depth-card.ts"
 import item_destinations_01 from "./items/destinations-01.ts"
 import item_dice_roller from "./items/dice-roller.ts"
+import item_dinner_rush from "./items/dinner-rush.ts"
 import item_dock from "./items/dock.ts"
 import item_donut_chart from "./items/donut-chart.ts"
 import item_dot_pattern from "./items/dot-pattern.ts"
@@ -236,6 +237,8 @@ import item_scramble_text from "./items/scramble-text.ts"
 import item_scratch_card from "./items/scratch-card.ts"
 import item_scroll_device from "./items/scroll-device.ts"
 import item_scroll_progress from "./items/scroll-progress.ts"
+import item_scroll_story_01 from "./items/scroll-story-01.ts"
+import item_scroll_story from "./items/scroll-story.ts"
 import item_segmented_control from "./items/segmented-control.ts"
 import item_service_bell from "./items/service-bell.ts"
 import item_shimmer_button from "./items/shimmer-button.ts"
@@ -378,6 +381,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_depth_card,
   item_destinations_01,
   item_dice_roller,
+  item_dinner_rush,
   item_dock,
   item_donut_chart,
   item_dot_pattern,
@@ -542,6 +546,8 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_scratch_card,
   item_scroll_device,
   item_scroll_progress,
+  item_scroll_story_01,
+  item_scroll_story,
   item_segmented_control,
   item_service_bell,
   item_shimmer_button,
