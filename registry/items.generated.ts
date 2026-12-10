@@ -200,6 +200,7 @@ import item_photo_folder from "./items/photo-folder.ts"
 import item_photo_stack from "./items/photo-stack.ts"
 import item_piano from "./items/piano.ts"
 import item_piggy_bank from "./items/piggy-bank.ts"
+import item_pit_stop from "./items/pit-stop.ts"
 import item_pixel_image_trail from "./items/pixel-image-trail.ts"
 import item_podcast_01 from "./items/podcast-01.ts"
 import item_portfolio_01 from "./items/portfolio-01.ts"
@@ -509,6 +510,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_photo_stack,
   item_piano,
   item_piggy_bank,
+  item_pit_stop,
   item_pixel_image_trail,
   item_podcast_01,
   item_portfolio_01,

@@ -202,6 +202,7 @@ export const demos: Record<string, DemoLoader> = {
   "photo-stack": () => import("@/registry/default/examples/photo-stack-demo"),
   "piano": () => import("@/registry/default/examples/piano-demo"),
   "piggy-bank": () => import("@/registry/default/examples/piggy-bank-demo"),
+  "pit-stop": () => import("@/registry/default/examples/pit-stop-demo"),
   "pixel-image-trail": () => import("@/registry/default/examples/pixel-image-trail-demo"),
   "podcast-01": () => import("@/registry/default/examples/podcast-01-demo"),
   "portfolio-01": () => import("@/registry/default/examples/portfolio-01-demo"),
