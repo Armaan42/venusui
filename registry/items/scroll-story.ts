@@ -17,7 +17,13 @@ export default defineItem({
         name: "draw",
         type: "(ctx: CanvasRenderingContext2D, frame: ScrollStoryFrame) => void",
         description:
-          "Paints one frame. `frame` has `progress` (0 to 1), `width` and `height` in CSS pixels, `reducedMotion`, and `style`, the stage's computed style for colours and the font. Required.",
+          "Paints one frame on the 2D canvas. `frame` has `progress` (0 to 1), `width` and `height` in CSS pixels, `reducedMotion`, and `style`, the stage's computed style for colours and the font.",
+      },
+      {
+        name: "scene",
+        type: "ReactNode",
+        description:
+          "Your own scene behind the 2D canvas, filling the pinned stage, such as a WebGL canvas. Hidden from screen readers. Drive it from `onProgress`.",
       },
       {
         name: "beats",
@@ -67,6 +73,7 @@ export default defineItem({
       "Draw anything with the canvas API. The file also exports `span(progress, from, to)` for a 0 to 1 value between two points, `easeInOut`, `mix` and `fitScene`, which scales a fixed-size drawing to fit a box.",
       'Read your theme in `draw`: `frame.style.getPropertyValue("--primary")` gives the colour, and `frame.style.fontFamily` the font.',
       "Progress eases towards the scroll position for a smooth scrub. With reduced motion it follows the scroll exactly.",
+      "For a 3D scene, pass your WebGL canvas as `scene` and render it from `onProgress`, which runs once per changed frame. The Pit Stop template does this with three.js.",
       "Put the beats beside the scene with `beatsClassName`, e.g. `md:inset-y-0 md:right-auto md:w-1/3 md:content-center`, and leave that side of the canvas empty in `draw`.",
     ],
     accessibility: [

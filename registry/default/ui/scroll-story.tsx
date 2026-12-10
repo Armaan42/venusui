@@ -26,8 +26,13 @@ export interface ScrollStoryBeat {
 interface ScrollStoryProps extends Omit<React.ComponentProps<"section">, "children" | "onProgress"> {
   /** Accessible name of the story section. */
   label: string
-  /** Paints one frame. Called whenever the progress or the size changes. */
-  draw: (ctx: CanvasRenderingContext2D, frame: ScrollStoryFrame) => void
+  /** Paints one frame on the 2D canvas. Called whenever the progress or the size changes. */
+  draw?: (ctx: CanvasRenderingContext2D, frame: ScrollStoryFrame) => void
+  /**
+   * Your own scene behind the 2D canvas, filling the stage: for example a WebGL canvas. Drive it from
+   * `onProgress`.
+   */
+  scene?: React.ReactNode
   /** Text that appears over the scene while the reader is between `from` and `to`. */
   beats?: ScrollStoryBeat[]
   /** Shown over the scene before the reader starts scrolling; fades out over the first 4%. It can't be clicked. */
@@ -83,6 +88,7 @@ export function fitScene(box: { x: number; y: number; width: number; height: num
 function ScrollStory({
   label,
   draw,
+  scene,
   beats = [],
   intro,
   length = 6,
@@ -168,7 +174,7 @@ function ScrollStory({
       painted = shown
 
       ctx.clearRect(0, 0, width, height)
-      drawRef.current(ctx, { progress: shown, width, height, reducedMotion: reduced, style: computed })
+      drawRef.current?.(ctx, { progress: shown, width, height, reducedMotion: reduced, style: computed })
 
       if (counter) counter.textContent = formatRef.current ? formatRef.current(shown) : `${Math.round(shown * 100)}%`
       if (introBox) {
@@ -221,6 +227,11 @@ function ScrollStory({
       {...props}
     >
       <div ref={stageRef} className={cn("sticky top-0 overflow-hidden", stageClassName)} style={{ height: "var(--story-vh, 100svh)" }}>
+        {scene ? (
+          <div aria-hidden="true" className="absolute inset-0">
+            {scene}
+          </div>
+        ) : null}
         <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 size-full" />
         {skipTo ? (
           <a

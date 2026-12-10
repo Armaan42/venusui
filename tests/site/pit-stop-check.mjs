@@ -14,7 +14,8 @@ let pass = 0
 let fail = 0
 const ok = (cond, label) => (cond ? pass++ : (fail++, console.log("FAIL", label)))
 
-const b = await chromium.launch()
+// The story is drawn with WebGL; headless Chromium renders it in software.
+const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] })
 const open = async (url, opts = {}, init) => {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, ...opts })
   const p = await ctx.newPage()
@@ -42,7 +43,7 @@ const axe = async (p) => {
   )
 }
 /** Scrolls the page's story to a fraction of the way through and waits for the scene to settle. */
-const scrub = async (p, fraction, wait = 1300) => {
+const scrub = async (p, fraction, wait = 1800) => {
   await p.evaluate((f) => {
     const s = document.querySelector("[data-slot=scroll-story]")
     scrollTo(0, s.getBoundingClientRect().top + scrollY + (s.offsetHeight - innerHeight) * f)
@@ -101,7 +102,9 @@ for (const theme of ["light", "dark"])
 
 /* ------------------------------------------------------------- the stop */
 {
-  const { ctx, p, errors } = await open("/view/pit-stop")
+  // Software WebGL is slow, so the eased scrub takes many seconds to settle here; with reduced motion
+  // the story follows the scroll exactly, which is what these checks are about. Easing is checked below.
+  const { ctx, p, errors } = await open("/view/pit-stop", { reducedMotion: "reduce" })
   ok((await p.locator("h1").innerText()) === "Seventeen people, four wheels, 2.3 seconds.", "stop h1")
   const list = p.locator("[data-slot=scroll-story] ol.sr-only li")
   ok((await list.count()) === 8, "stop: eight lines for screen readers")
@@ -118,7 +121,20 @@ for (const theme of ["light", "dark"])
       .evaluate((n) => n.parentElement.getAttribute("aria-hidden"))) === "true",
     "stop: visible lines hidden from AT",
   )
-  ok((await p.locator("[data-slot=scroll-story] canvas").getAttribute("aria-hidden")) === "true", "stop: canvas is decoration")
+  ok(
+    await p
+      .locator("[data-slot=scroll-story] canvas")
+      .first()
+      .evaluate((n) => n.closest("[aria-hidden=true]") !== null),
+    "stop: the 3D scene is decoration",
+  )
+  ok(
+    await p
+      .locator("[data-slot=scroll-story] canvas")
+      .first()
+      .evaluate((n) => !!n.getContext("webgl2") || !!n.getContext("webgl")),
+    "stop: the scene is WebGL",
+  )
   ok((await visibleBeat(p)) === "", "stop: no line before scrolling")
   const clock = p.locator("[data-story-progress]")
   ok((await clock.innerText()) === "0.00", "stop: clock starts at 0.00")
@@ -175,6 +191,21 @@ for (const theme of ["light", "dark"])
   await ctx.close()
 }
 
+/* ------------------------------------------------------------ easing */
+{
+  const { ctx, p, errors } = await open("/view/pit-stop")
+  const clock = p.locator("[data-story-progress]")
+  await scrub(p, 0.6, 300)
+  const early = Number(await clock.innerText())
+  await p
+    .waitForFunction(() => document.querySelector("[data-story-progress]").textContent === "1.18", null, { timeout: 60000 })
+    .catch(() => {})
+  const settled = await clock.innerText()
+  ok(early < 1.18 && settled === "1.18", `easing: the stop eases to where you scrolled (${early} then ${settled})`)
+  ok(errors.length === 0, `easing console ${errors.join(" | ").slice(0, 300)}`)
+  await ctx.close()
+}
+
 /* -------------------------------------------------------- the corner game */
 {
   // Math.random() at 0.5 puts the car's stop 1.6 s after Start; the new wheel is on 0.82 s after Gun off.
@@ -197,6 +228,7 @@ for (const theme of ["light", "dark"])
   const ms = (s) => Math.round(s * 1000)
   ok((await button.innerText()) === "Start", "game: starts with Start")
   const empty = await p.locator("#take-a-corner canvas").evaluate((c) => c.toDataURL())
+  ok(empty.length > 5000, "game: the empty box is drawn before Start")
 
   const quick = await play(ms(STOP + 0.25), ms(STOP + 0.25 + SEATED + 0.25))
   ok(/^Quick\. Your corner was done in 1\.4\d s, against 1\.55 s/.test(quick), `game: quick (${quick})`)

@@ -4,7 +4,8 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 import { wheels, yourCorner } from "@/registry/default/blocks/pit-stop/components/pit-stop-data"
-import { paintPit, palette, type PitPlan } from "@/registry/default/blocks/pit-stop/components/pit-stop-scene"
+import { palette, type PitPlan } from "@/registry/default/blocks/pit-stop/components/pit-stop-scene"
+import { usePitWorld } from "@/registry/default/blocks/pit-stop/components/pit-stop-world"
 
 type Phase = "ready" | "off" | "on" | "done"
 
@@ -65,35 +66,21 @@ export function verdict(go: Go) {
   return `Slow. ${done} s for your corner, and the car waited on you. ${reactions}`
 }
 
-/** The front left corner, close up: the car's front half and your three crew. */
-const VIEW = { x0: -5, x1: 7, y0: -3.1, y1: 1.5 }
-
 /** Work the front left wheel: Gun off when the car stops, Gun on when the new wheel is on. */
 export function PitStopWheel({ id, className }: { id?: string; className?: string }) {
   const [phase, setPhase] = React.useState<Phase>("ready")
   const [message, setMessage] = React.useState("")
   const [last, setLast] = React.useState<Go | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
+  const { worldRef, redrawRef } = usePitWorld(canvasRef)
   const startRef = React.useRef(0)
   const goRef = React.useRef<Go>({ stopsAt: 0, off: null, on: null, end: 0, away: false })
   const saidRef = React.useRef("")
 
   // Draws the corner; while a go is on, every frame, and once it's over until the car is gone.
   React.useEffect(() => {
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext("2d")
-    if (!canvas || !ctx) return
     let frame = 0
-    const paint = (t: number, go: Go | null, stopsAt: number) => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
-      const width = canvas.clientWidth
-      const height = canvas.clientHeight
-      if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio)
-      if (canvas.height !== Math.round(height * ratio)) canvas.height = Math.round(height * ratio)
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-      ctx.clearRect(0, 0, width, height)
-      paintPit(ctx, { x: 0, y: 0, width, height }, VIEW, t - stopsAt, planFor(go, stopsAt))
-    }
+    const paint = (t: number, go: Go | null, stopsAt: number) => worldRef.current?.render(t - stopsAt, planFor(go, stopsAt), "corner")
     const finish = (go: Go) => {
       goRef.current = go
       setLast(go)
@@ -105,23 +92,19 @@ export function PitStopWheel({ id, className }: { id?: string; className?: strin
       // Before a go the box is empty and the crew waits; after one, the last frame plays on until the car has gone.
       const go = phase === "done" ? last : null
       const stopsAt = go ? go.stopsAt : 3
-      const until = go?.away && go.on !== null ? go.on + doUp + 1.4 : (go?.end ?? 0)
+      const until = go?.away && go.on !== null ? go.on + doUp + 1.6 : (go?.end ?? 0)
       const began = performance.now()
-      const still = () => paint(until, go, stopsAt)
+      redrawRef.current = () => paint(until, go, stopsAt)
       const outro = () => {
         const t = Math.min(go ? go.end + (performance.now() - began) / 1000 : 0, until)
         paint(t, go, stopsAt)
         if (t < until) frame = requestAnimationFrame(outro)
       }
       frame = requestAnimationFrame(outro)
-      const sizes = new ResizeObserver(still)
-      sizes.observe(canvas)
-      return () => {
-        cancelAnimationFrame(frame)
-        sizes.disconnect()
-      }
+      return () => cancelAnimationFrame(frame)
     }
 
+    redrawRef.current = null
     const tick = () => {
       const t = (performance.now() - startRef.current) / 1000
       const go = goRef.current
@@ -142,7 +125,7 @@ export function PitStopWheel({ id, className }: { id?: string; className?: strin
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [phase, last])
+  }, [phase, last, worldRef, redrawRef])
 
   const press = (event: React.MouseEvent<HTMLButtonElement>) => {
     const t = (event.timeStamp - startRef.current) / 1000
@@ -181,14 +164,14 @@ export function PitStopWheel({ id, className }: { id?: string; className?: strin
 
   return (
     <section id={id} tabIndex={-1} aria-labelledby="corner-title" className={cn("outline-none", className)}>
-      <div className="mx-auto max-w-3xl px-6 py-24 text-center sm:py-32">
+      <div className="mx-auto max-w-4xl px-6 py-24 text-center sm:py-32">
         <h2 id="corner-title" className="text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
           Now take a corner
         </h2>
         <p className="mx-auto mt-4 max-w-md text-lg leading-relaxed text-balance" style={{ color: palette.muted }}>
           You’re the front left gunner. Press Gun off the moment the car stops, then Gun on the moment the new wheel is on.
         </p>
-        <canvas ref={canvasRef} aria-hidden="true" className="mt-10 h-48 w-full sm:h-56" />
+        <canvas ref={canvasRef} aria-hidden="true" className="mt-10 block aspect-[4/3] w-full rounded-lg sm:aspect-[16/9]" />
         <button
           type="button"
           onClick={press}

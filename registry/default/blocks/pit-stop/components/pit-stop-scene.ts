@@ -6,7 +6,7 @@ import {
   type Corner,
   type WheelPlan,
 } from "@/registry/default/blocks/pit-stop/components/pit-stop-data"
-import { easeInOut, fitScene, span, type ScrollStoryFrame } from "@/registry/default/ui/scroll-story"
+import { easeInOut, span } from "@/registry/default/ui/scroll-story"
 
 export const palette = {
   /** The page and the pit lane. */
@@ -14,8 +14,7 @@ export const palette = {
   /** The car, the crew, lines and text. */
   paint: "#eef0ee",
   muted: "#969b9e",
-  hairline: "rgba(238, 240, 238, 0.14)",
-  /** New wheels, hands up and the release light: the one accent. */
+  /** New tyres, hands up, the release light and the car's fin: the one accent. */
   go: "#3ddc97",
 }
 
@@ -34,13 +33,19 @@ export interface PitPlan {
 
 export const storyPlan: PitPlan = { wheels, ...stop, fullCrew: true }
 
-/** Where each wheel sits on the car, in metres from its middle. The car points right, so left is up. */
-export const WHEEL_AT: Record<Corner, { x: number; y: number }> = {
-  "front left": { x: 1.6, y: -0.85 },
-  "front right": { x: 1.6, y: 0.85 },
-  "rear left": { x: -1.6, y: -0.85 },
-  "rear right": { x: -1.6, y: 0.85 },
+/**
+ * Where each wheel sits on the car, in metres from its middle. The car points along +x; +z is its right,
+ * towards the garage, and -z its left, towards the pit wall.
+ */
+export const WHEEL_AT: Record<Corner, { x: number; z: number }> = {
+  "front left": { x: 1.6, z: -0.85 },
+  "front right": { x: 1.6, z: 0.85 },
+  "rear left": { x: -1.6, z: -0.85 },
+  "rear right": { x: -1.6, z: 0.85 },
 }
+/** Tyre radius, and how far the jacks lift the car, in metres. */
+export const TYRE_RADIUS = 0.36
+export const LIFT = 0.06
 
 const ARRIVE = 2.6
 const ARRIVE_FROM = 16
@@ -98,245 +103,156 @@ export function clockAt(t: number) {
   return Math.min(Math.max(t, 0), STOP_SECONDS).toFixed(2)
 }
 
-/* ------------------------------------------------------------------ drawing */
+/* ------------------------------------------------------------ where everything is */
 
-type Point = { x: number; y: number }
-/** The part of the pit lane on show, in metres. */
-export type PitView = { x0: number; x1: number; y0: number; y1: number }
+export type Point = { x: number; z: number }
 
-const at = (x: number, y: number): Point => ({ x, y })
-const slide = (a: Point, b: Point, amount: number) => {
-  const e = easeInOut(Math.min(Math.max(amount, 0), 1))
-  return at(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e)
+export interface Figure {
+  /** Stable name, so the renderer can keep one figure per person. */
+  id: string
+  at: Point
+  /** The point the person faces. */
+  facing: Point
+  kneeling: boolean
+  handUp: boolean
 }
 
-/**
- * Draws the pit box from above at `t` seconds, fitted into `box` (CSS pixels). On a tall box the lane
- * stands on end and the car drives up the screen.
- */
-export function paintPit(
-  ctx: CanvasRenderingContext2D,
-  box: { x: number; y: number; width: number; height: number },
-  view: PitView,
-  t: number,
-  plan: PitPlan,
-) {
-  const { paint, hairline, go, asphalt } = palette
-  const wide = view.x1 - view.x0
-  const tall = view.y1 - view.y0
-  const upright = box.height > box.width * 1.1
-  const fit = upright ? fitScene(box, tall, wide) : fitScene(box, wide, tall)
-  const s = fit.scale
-  /** One CSS pixel, in metres. */
-  const px = 1 / s
+export interface TyreAt {
+  id: string
+  fresh: boolean
+  /** Centre of the tyre. Its axle runs across the lane. */
+  x: number
+  y: number
+  z: number
+  /** On the car, it turns as the car rolls. */
+  onCar: boolean
+}
 
-  ctx.save()
-  if (upright) ctx.transform(0, -s, s, 0, fit.x - view.y0 * s, fit.y + view.x1 * s)
-  else ctx.transform(s, 0, 0, s, fit.x - view.x0 * s, fit.y - view.y0 * s)
-  ctx.beginPath()
-  ctx.rect(view.x0, view.y0, wide, tall)
-  ctx.clip()
-  ctx.lineCap = "round"
-  ctx.lineJoin = "round"
+export interface GunAt {
+  id: string
+  /** The gunner's hands and the hub the gun points at. */
+  from: Point
+  to: Point
+  hubY: number
+  /** On the nut, and spinning it. */
+  engaged: boolean
+  spinning: boolean
+}
 
-  const line = (points: Point[], width: number, color: string, alpha = 1) => {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width * px
-    ctx.globalAlpha = alpha
-    ctx.beginPath()
-    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-    ctx.stroke()
-    ctx.globalAlpha = 1
-  }
-  const dot = (p: Point, radius: number, color: string, alpha = 1) => {
-    ctx.fillStyle = color
-    ctx.globalAlpha = alpha
-    ctx.beginPath()
-    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.globalAlpha = 1
-  }
-  const ring = (p: Point, since: number) => {
-    const pulse = span(t, since, since + 0.6)
-    if (pulse <= 0 || pulse >= 1) return
-    ctx.strokeStyle = go
-    ctx.lineWidth = 1.5 * px
-    ctx.globalAlpha = 1 - pulse
-    ctx.beginPath()
-    ctx.arc(p.x, p.y, 0.28 + 0.5 * pulse, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.globalAlpha = 1
-  }
-  const tyre = (p: Point, fresh: boolean) => {
-    ctx.fillStyle = paint
-    ctx.globalAlpha = fresh ? 0.95 : 0.5
-    ctx.beginPath()
-    ctx.roundRect(p.x - 0.33, p.y - 0.18, 0.66, 0.36, 0.08)
-    ctx.fill()
-    ctx.globalAlpha = 1
-    if (fresh) line([at(p.x - 0.22, p.y), at(p.x + 0.22, p.y)], 2.5, go)
-  }
+export interface BarAt {
+  id: string
+  /** The jack's handle end, held by the jack man, and its nose under the car. */
+  from: { x: number; y: number; z: number }
+  to: { x: number; y: number; z: number }
+}
 
-  // The lane: the pit wall, the fast lane, the box and the garage front.
-  const across = (y: number, width: number, color: string, alpha = 1) => line([at(view.x0, y), at(view.x1, y)], width, color, alpha)
-  across(-4.05, 1, paint, 0.35)
-  across(-4.3, 1, paint, 0.35)
-  ctx.setLineDash([0.6, 0.5])
-  across(-2.6, 1, hairline)
-  ctx.setLineDash([])
-  across(3.2, 1, hairline)
-  ctx.fillStyle = paint
-  ctx.globalAlpha = 0.03
-  ctx.fillRect(view.x0, 3.2, wide, view.y1 - 3.2)
-  ctx.globalAlpha = 1
-  for (const x of [-6.5, 6.5]) line([at(x, 3.2), at(x, view.y1)], 1, hairline)
-  line([at(-4.2, -2.6), at(-4.2, 3.2)], 1, hairline)
-  line([at(4.2, -2.6), at(4.2, 3.2)], 1, hairline)
-  // Where each wheel should stop.
-  for (const corner of corners) {
-    const { x, y } = WHEEL_AT[corner]
-    line([at(x - 0.5, y), at(x + 0.5, y)], 1, paint, 0.18)
-    line([at(x, y - 0.3), at(x, y + 0.3)], 1, paint, 0.18)
-  }
+export interface StopFrame {
+  carX: number
+  /** 0 on the ground, 1 up on the jacks. */
+  lift: number
+  tyres: TyreAt[]
+  crew: Figure[]
+  guns: GunAt[]
+  jacks: BarAt[]
+  /** The release light: 0 off, 1 green. Null when it isn't part of the scene. */
+  light: number | null
+}
 
+const at = (x: number, z: number): Point => ({ x, z })
+const slide = (a: Point, b: Point, amount: number) => {
+  const e = easeInOut(Math.min(Math.max(amount, 0), 1))
+  return at(a.x + (b.x - a.x) * e, a.z + (b.z - a.z) * e)
+}
+
+/** Everything in the pit box at `t` seconds after the car stops, in metres. */
+export function stopAt(t: number, plan: PitPlan): StopFrame {
   const car = carX(t, plan.leaves)
   const lift = span(t, plan.jacksUp - 0.02, plan.jacksUp + 0.1) * (1 - span(t, plan.jacksDown, plan.jacksDown + 0.1))
+  const onCarY = TYRE_RADIUS + LIFT * lift
+  const tyres: TyreAt[] = []
+  const crew: Figure[] = []
+  const guns: GunAt[] = []
+  const jacks: BarAt[] = []
 
-  // Old wheels on the ground, and new wheels in their on-men's hands, until each is on the car.
-  type Crew = { corner: Corner; plan: WheelPlan; side: number; hub: Point }
-  const crews: Crew[] = corners.flatMap((corner) => {
-    const wheel = plan.wheels[corner]
-    if (!wheel) return []
-    const { x, y } = WHEEL_AT[corner]
-    return [{ corner, plan: wheel, side: Math.sign(y), hub: at(x, y) }]
-  })
-  for (const { plan: wheel, side, hub } of crews) {
-    if (t >= wheel.off) tyre(slide(hub, at(hub.x - 0.9, hub.y + side * 1.6), span(t, wheel.off, wheel.off + 0.35)), false)
-    if (t < wheel.seated) tyre(slide(at(hub.x + 0.9, hub.y + side * 1.6), hub, span(t, wheel.off + 0.2, wheel.seated)), true)
-  }
-
-  // The car, a little bigger while it's up on the jacks.
-  ctx.save()
-  ctx.translate(car, 0)
-  ctx.scale(1 + 0.03 * lift, 1 + 0.03 * lift)
   for (const corner of corners) {
-    const { x, y } = WHEEL_AT[corner]
+    const hub = at(WHEEL_AT[corner].x, WHEEL_AT[corner].z)
+    const side = Math.sign(hub.z)
     const wheel = plan.wheels[corner]
-    const side = Math.sign(y)
-    line([at(x - 0.2, side * 0.24), at(x, y - side * 0.18), at(x + 0.2, side * 0.24)], 1, paint, 0.45)
-    if (!wheel) tyre(at(x, y), false)
-    else if (t < wheel.off) tyre(at(x, y), false)
-    else if (t >= wheel.seated) tyre(at(x, y), true)
-  }
-  const outline: Point[] = [
-    at(2.85, 0.07),
-    at(2.3, 0.13),
-    at(1.9, 0.2),
-    at(1.1, 0.24),
-    at(0.7, 0.5),
-    at(-0.6, 0.56),
-    at(-1.3, 0.4),
-    at(-2.0, 0.24),
-    at(-2.4, 0.2),
-  ]
-  const body = [...outline, ...outline.map((p) => at(p.x, -p.y)).reverse()]
-  ctx.fillStyle = asphalt
-  ctx.beginPath()
-  body.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = paint
-  ctx.globalAlpha = 0.07
-  ctx.fill()
-  ctx.globalAlpha = 1
-  ctx.strokeStyle = paint
-  ctx.lineWidth = 1.25 * px
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.ellipse(0.15, 0, 0.42, 0.2, 0, 0, Math.PI * 2)
-  ctx.lineWidth = 1 * px
-  ctx.globalAlpha = 0.6
-  ctx.stroke()
-  ctx.globalAlpha = 1
-  dot(at(0.05, 0), 0.13, paint, 0.85)
-  ctx.fillStyle = paint
-  ctx.globalAlpha = 0.85
-  ctx.fillRect(2.45, -0.95, 0.27, 1.9)
-  ctx.fillRect(-2.78, -0.52, 0.36, 1.04)
-  ctx.globalAlpha = 1
-  ctx.restore()
+    const onCar = (fresh: boolean): TyreAt => ({
+      id: `${corner} ${fresh ? "new" : "old"}`,
+      fresh,
+      x: car + hub.x,
+      y: onCarY,
+      z: hub.z,
+      onCar: true,
+    })
+    if (!wheel) {
+      tyres.push(onCar(false))
+      continue
+    }
+    // The old tyre comes off and is carried out and back; the new one comes in from out and forward.
+    if (t < wheel.off) tyres.push(onCar(false))
+    else {
+      const out = slide(hub, at(hub.x - 0.9, hub.z + side * 1.6), span(t, wheel.off, wheel.off + 0.35))
+      tyres.push({ id: `${corner} old`, fresh: false, x: out.x, y: TYRE_RADIUS + LIFT, z: out.z, onCar: false })
+    }
+    if (t >= wheel.seated) tyres.push(onCar(true))
+    else {
+      const coming = slide(at(hub.x + 0.9, hub.z + side * 1.6), hub, span(t, wheel.off + 0.2, wheel.seated))
+      tyres.push({ id: `${corner} new`, fresh: true, x: coming.x, y: TYRE_RADIUS + LIFT, z: coming.z, onCar: false })
+    }
 
-  const R = 0.16
-  // The wheel crews: a gunner, a man to take the old wheel off and one to put the new one on.
-  for (const { plan: wheel, side, hub } of crews) {
+    // The gunner kneels at the wheel; the off-man takes the old tyre, the on-man brings the new one.
     const gunner = slide(
-      slide(at(hub.x + 0.05, hub.y + side * 1.55), at(hub.x + 0.05, hub.y + side * 0.95), span(t, -0.12, 0.08)),
-      at(hub.x + 0.05, hub.y + side * 1.75),
+      slide(at(hub.x + 0.05, hub.z + side * 1.55), at(hub.x + 0.05, hub.z + side * 0.95), span(t, -0.12, 0.08)),
+      at(hub.x + 0.05, hub.z + side * 1.75),
       span(t, wheel.up + 0.1, wheel.up + 0.4),
     )
-    const offMan = slide(at(hub.x - 0.75, hub.y + side * 1.0), at(hub.x - 1.35, hub.y + side * 1.95), span(t, wheel.off, wheel.off + 0.35))
+    const offMan = slide(at(hub.x - 0.75, hub.z + side * 1.0), at(hub.x - 1.35, hub.z + side * 1.95), span(t, wheel.off, wheel.off + 0.35))
     const onMan = slide(
-      slide(at(hub.x + 1.35, hub.y + side * 1.95), at(hub.x + 0.75, hub.y + side * 1.0), span(t, wheel.off + 0.2, wheel.seated)),
-      at(hub.x + 1.25, hub.y + side * 1.75),
+      slide(at(hub.x + 1.35, hub.z + side * 1.95), at(hub.x + 0.75, hub.z + side * 1.0), span(t, wheel.off + 0.2, wheel.seated)),
+      at(hub.x + 1.25, hub.z + side * 1.75),
       span(t, wheel.seated + 0.1, wheel.seated + 0.4),
     )
-    const onTheNut = (t >= wheel.loosen[0] - 0.03 && t < wheel.off) || (t >= wheel.seated && t < wheel.up)
-    if (onTheNut) line([gunner, at(hub.x + car, hub.y)], 2, paint, 0.7)
-    const spinning = (t >= wheel.loosen[0] && t < wheel.loosen[1]) || (t >= wheel.tighten[0] && t < wheel.tighten[1])
-    if (spinning) {
-      ctx.strokeStyle = paint
-      ctx.lineWidth = 1.5 * px
-      ctx.beginPath()
-      ctx.arc(hub.x + car, hub.y, 0.26, t * 40, t * 40 + 2)
-      ctx.stroke()
-    }
-    dot(offMan, R, paint)
-    dot(onMan, R, paint)
-    dot(gunner, R, t >= wheel.up ? go : paint)
-    ring(gunner, wheel.up)
+    const wheelAt = at(car + hub.x, hub.z)
+    crew.push(
+      { id: `${corner} gunner`, at: gunner, facing: wheelAt, kneeling: t > -0.6 && t < wheel.up + 0.25, handUp: t >= wheel.up },
+      { id: `${corner} off`, at: offMan, facing: wheelAt, kneeling: false, handUp: false },
+      { id: `${corner} on`, at: onMan, facing: wheelAt, kneeling: false, handUp: false },
+    )
+    guns.push({
+      id: corner,
+      from: gunner,
+      to: wheelAt,
+      hubY: onCarY,
+      engaged: (t >= wheel.loosen[0] - 0.03 && t < wheel.off) || (t >= wheel.seated && t < wheel.up),
+      spinning: (t >= wheel.loosen[0] && t < wheel.loosen[1]) || (t >= wheel.tighten[0] && t < wheel.tighten[1]),
+    })
   }
 
   if (plan.fullCrew) {
-    // Front and rear jacks, the two who hold the car steady, and the release light with its operator.
+    // Front and rear jacks, the two who hold the car steady, and the release light's operator.
     const down = span(t, plan.jacksDown + 0.05, plan.jacksDown + 0.3)
-    const front = slide(at(3.5, 0), at(3.5, -2.1), down)
-    const rear = slide(slide(at(-4.0, 1.4), at(-3.45, 0), span(t, -0.05, 0.1)), at(-4.0, 1.4), down)
-    const bar = (man: Point, toward: number, carried: boolean) =>
-      line([man, at(man.x + toward * 0.6, man.y)], 3, paint, carried ? 0.95 : 0.4)
-    bar(front, -1, lift > 0.5)
-    bar(rear, 1, lift > 0.5)
-    dot(front, R, paint)
-    dot(rear, R, paint)
-    for (const side of [-1, 1]) {
-      dot(slide(slide(at(0.05, side * 2.0), at(0.05, side * 1.3), span(t, -0.05, 0.12)), at(0.05, side * 2.0), down), R, paint)
+    const front = slide(at(3.7, 0), at(3.7, -2.1), down)
+    const rear = slide(slide(at(-4.1, 1.4), at(-3.6, 0), span(t, -0.05, 0.1)), at(-4.1, 1.4), down)
+    const center = at(car, 0)
+    crew.push(
+      { id: "front jack", at: front, facing: center, kneeling: false, handUp: false },
+      { id: "rear jack", at: rear, facing: center, kneeling: false, handUp: false },
+    )
+    const under = lift > 0.5
+    if (down < 1) {
+      jacks.push(
+        { id: "front", from: { x: front.x - 0.25, y: under ? 0.35 : 0.8, z: front.z }, to: { x: front.x - 1.0, y: 0.12, z: front.z } },
+        { id: "rear", from: { x: rear.x + 0.25, y: under ? 0.35 : 0.8, z: rear.z }, to: { x: rear.x + 1.0, y: 0.12, z: rear.z } },
+      )
     }
-    const light = at(4.4, -3.25)
-    const lit = t >= plan.green
-    ctx.beginPath()
-    ctx.arc(light.x, light.y, 0.22, 0, Math.PI * 2)
-    ctx.fillStyle = lit ? go : "rgba(238, 240, 238, 0.12)"
-    ctx.fill()
-    ctx.strokeStyle = lit ? go : hairline
-    ctx.lineWidth = 1 * px
-    ctx.stroke()
-    ring(light, plan.green)
-    dot(at(5.0, -3.25), R, paint)
+    for (const side of [-1, 1]) {
+      const steady = slide(slide(at(0.05, side * 2.0), at(0.05, side * 1.35), span(t, -0.05, 0.12)), at(0.05, side * 2.0), down)
+      crew.push({ id: `stabiliser ${side}`, at: steady, facing: center, kneeling: false, handUp: false })
+    }
+    crew.push({ id: "release", at: at(5.0, -3.25), facing: center, kneeling: false, handUp: false })
   }
 
-  ctx.restore()
-}
-
-/** The full pit box on a wide screen; on a tall one, a shorter stretch of lane so the car can be bigger. */
-const WIDE_VIEW: PitView = { x0: -10, x1: 10, y0: -4.4, y1: 4.4 }
-const TALL_VIEW: PitView = { x0: -7, x1: 7, y0: -4.4, y1: 4.4 }
-
-export function drawPitStop(ctx: CanvasRenderingContext2D, { progress, width, height }: ScrollStoryFrame) {
-  const narrow = width < 768
-  // Room underneath for the lines of the story; on a wide screen the lane is capped so it doesn't reach down into them.
-  const across = Math.min(width - 128, 1120)
-  const box = narrow
-    ? { x: 16, y: 80, width: width - 32, height: Math.max(180, height - 80 - 250) }
-    : { x: (width - across) / 2, y: 80, width: across, height: Math.max(220, height - 80 - 230) }
-  const upright = box.height > box.width * 1.1
-  paintPit(ctx, box, upright ? TALL_VIEW : WIDE_VIEW, stopTimeAt(progress), storyPlan)
+  return { carX: car, lift, tyres, crew, guns, jacks, light: plan.fullCrew ? (t >= plan.green ? 1 : 0) : null }
 }

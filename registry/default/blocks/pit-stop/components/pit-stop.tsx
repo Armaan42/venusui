@@ -1,9 +1,12 @@
 "use client"
 
+import * as React from "react"
+
 import { cn } from "@/lib/utils"
 import { beats, intro, STOP_SECONDS, team } from "@/registry/default/blocks/pit-stop/components/pit-stop-data"
-import { clockAt, drawPitStop, palette, progressAtTime, stopTimeAt } from "@/registry/default/blocks/pit-stop/components/pit-stop-scene"
+import { clockAt, palette, progressAtTime, stopTimeAt, storyPlan } from "@/registry/default/blocks/pit-stop/components/pit-stop-scene"
 import { PitStopWheel } from "@/registry/default/blocks/pit-stop/components/pit-stop-wheel"
+import { usePitWorld } from "@/registry/default/blocks/pit-stop/components/pit-stop-world"
 import { ScrollStory } from "@/registry/default/ui/scroll-story"
 
 const STORY_BEATS = beats.map((beat, index) => {
@@ -24,8 +27,15 @@ const STORY_BEATS = beats.map((beat, index) => {
 const link =
   "rounded-sm underline-offset-4 outline-none transition-colors hover:text-[#eef0ee] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101214]"
 
-/** A race team's page told as one pit stop, from above, played by scroll; then you work a wheel. */
+/** A race team's page told as one pit stop in 3D, played by scroll; then you work a wheel. */
 export function PitStop({ className }: { className?: string }) {
+  const canvasRef = React.useRef<HTMLCanvasElement>(null)
+  const { worldRef, redrawRef } = usePitWorld(canvasRef)
+  const progressRef = React.useRef(0)
+  React.useEffect(() => {
+    redrawRef.current = () => worldRef.current?.render(stopTimeAt(progressRef.current), storyPlan, "story")
+  }, [worldRef, redrawRef])
+
   return (
     <div
       className={cn("min-h-svh antialiased", className)}
@@ -57,7 +67,18 @@ export function PitStop({ className }: { className?: string }) {
         <ScrollStory
           label="One pit stop, from the pit lane to the green light"
           length={10}
-          draw={drawPitStop}
+          scene={
+            <>
+              <canvas ref={canvasRef} className="block size-full" />
+              {/* A soft vignette, and a fade at the bottom so the lines of the story read over the scene. */}
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(16,18,20,0.75))]" />
+              <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#101214] via-[#101214]/70 to-transparent" />
+            </>
+          }
+          onProgress={(progress) => {
+            progressRef.current = progress
+            redrawRef.current?.()
+          }}
           formatProgress={(progress) => clockAt(stopTimeAt(progress))}
           progressClassName="top-auto right-auto bottom-6 left-5 text-[13px] tracking-wide text-[#969b9e] sm:bottom-8 sm:left-8"
           beatsClassName="justify-items-center px-6 pb-16 text-center sm:pb-20"
