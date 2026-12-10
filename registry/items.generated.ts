@@ -12,6 +12,7 @@ import item_approvals_01 from "./items/approvals-01.ts"
 import item_aquarium from "./items/aquarium.ts"
 import item_arc_globe from "./items/arc-globe.ts"
 import item_area_chart from "./items/area-chart.ts"
+import item_article_01 from "./items/article-01.ts"
 import item_artist_01 from "./items/artist-01.ts"
 import item_audio_waveform from "./items/audio-waveform.ts"
 import item_aurora_background from "./items/aurora-background.ts"
@@ -22,6 +23,8 @@ import item_banner_01 from "./items/banner-01.ts"
 import item_bar_loader from "./items/bar-loader.ts"
 import item_beam_rain from "./items/beam-rain.ts"
 import item_bento_01 from "./items/bento-01.ts"
+import item_billing_01 from "./items/billing-01.ts"
+import item_blog_01 from "./items/blog-01.ts"
 import item_blur_text from "./items/blur-text.ts"
 import item_boarding_pass from "./items/boarding-pass.ts"
 import item_booking_01 from "./items/booking-01.ts"
@@ -36,6 +39,7 @@ import item_camera_shutter from "./items/camera-shutter.ts"
 import item_candle from "./items/candle.ts"
 import item_card_file from "./items/card-file.ts"
 import item_card_stack from "./items/card-stack.ts"
+import item_careers_01 from "./items/careers-01.ts"
 import item_carousel_3d from "./items/carousel-3d.ts"
 import item_cassette_player from "./items/cassette-player.ts"
 import item_changelog_01 from "./items/changelog-01.ts"
@@ -48,6 +52,7 @@ import item_color_picker from "./items/color-picker.ts"
 import item_combobox from "./items/combobox.ts"
 import item_command_menu from "./items/command-menu.ts"
 import item_comment_thread from "./items/comment-thread.ts"
+import item_comparison_01 from "./items/comparison-01.ts"
 import item_compass from "./items/compass.ts"
 import item_compose_refs from "./items/compose-refs.ts"
 import item_confetti_burst from "./items/confetti-burst.ts"
@@ -65,6 +70,7 @@ import item_cta_03 from "./items/cta-03.ts"
 import item_cta_04 from "./items/cta-04.ts"
 import item_cta_05 from "./items/cta-05.ts"
 import item_cube_3d from "./items/cube-3d.ts"
+import item_currency_input from "./items/currency-input.ts"
 import item_custom_cursor from "./items/custom-cursor.ts"
 import item_dartboard from "./items/dartboard.ts"
 import item_data_table from "./items/data-table.ts"
@@ -119,6 +125,7 @@ import item_gradient_text from "./items/gradient-text.ts"
 import item_grid_pattern from "./items/grid-pattern.ts"
 import item_growing_plant from "./items/growing-plant.ts"
 import item_gumball_machine from "./items/gumball-machine.ts"
+import item_help_01 from "./items/help-01.ts"
 import item_hero_01 from "./items/hero-01.ts"
 import item_hero_02 from "./items/hero-02.ts"
 import item_hero_03 from "./items/hero-03.ts"
@@ -132,16 +139,20 @@ import item_hero_10 from "./items/hero-10.ts"
 import item_hero_11 from "./items/hero-11.ts"
 import item_hero_12 from "./items/hero-12.ts"
 import item_hero_13 from "./items/hero-13.ts"
+import item_histogram from "./items/histogram.ts"
 import item_holo_card from "./items/holo-card.ts"
 import item_horizontal_scroll_gallery from "./items/horizontal-scroll-gallery.ts"
 import item_hourglass from "./items/hourglass.ts"
+import item_hover_card from "./items/hover-card.ts"
 import item_image_compare from "./items/image-compare.ts"
 import item_image_parallax from "./items/image-parallax.ts"
 import item_infinite_grid from "./items/infinite-grid.ts"
 import item_ink_reveal from "./items/ink-reveal.ts"
 import item_instant_camera from "./items/instant-camera.ts"
+import item_integrations_01 from "./items/integrations-01.ts"
 import item_interaction_shelf from "./items/interaction-shelf.ts"
 import item_invitation_01 from "./items/invitation-01.ts"
+import item_json_viewer from "./items/json-viewer.ts"
 import item_kanban_board from "./items/kanban-board.ts"
 import item_kbd from "./items/kbd.ts"
 import item_keyboard from "./items/keyboard.ts"
@@ -151,6 +162,7 @@ import item_lamp from "./items/lamp.ts"
 import item_led_ticker from "./items/led-ticker.ts"
 import item_light_switch_panel from "./items/light-switch-panel.ts"
 import item_like_button from "./items/like-button.ts"
+import item_line_chart from "./items/line-chart.ts"
 import item_login_01 from "./items/login-01.ts"
 import item_logo_cloud_01 from "./items/logo-cloud-01.ts"
 import item_logo_cloud_02 from "./items/logo-cloud-02.ts"
@@ -237,6 +249,8 @@ import item_rotating_words from "./items/rotating-words.ts"
 import item_rubber_stamp from "./items/rubber-stamp.ts"
 import item_saas_landing from "./items/saas-landing.ts"
 import item_safe_dial from "./items/safe-dial.ts"
+import item_sankey_diagram from "./items/sankey-diagram.ts"
+import item_scatter_plot from "./items/scatter-plot.ts"
 import item_score_gauge from "./items/score-gauge.ts"
 import item_scramble_text from "./items/scramble-text.ts"
 import item_scratch_card from "./items/scratch-card.ts"
@@ -244,10 +258,12 @@ import item_scroll_device from "./items/scroll-device.ts"
 import item_scroll_progress from "./items/scroll-progress.ts"
 import item_segmented_control from "./items/segmented-control.ts"
 import item_service_bell from "./items/service-bell.ts"
+import item_settings_01 from "./items/settings-01.ts"
 import item_shimmer_button from "./items/shimmer-button.ts"
 import item_shop_dashboard from "./items/shop-dashboard.ts"
 import item_showreel_player from "./items/showreel-player.ts"
 import item_signature_pad from "./items/signature-pad.ts"
+import item_signup_01 from "./items/signup-01.ts"
 import item_size_guide_01 from "./items/size-guide-01.ts"
 import item_skeleton_shimmer from "./items/skeleton-shimmer.ts"
 import item_sketch_pad from "./items/sketch-pad.ts"
@@ -263,9 +279,11 @@ import item_spinner from "./items/spinner.ts"
 import item_spirit_level from "./items/spirit-level.ts"
 import item_split_flap from "./items/split-flap.ts"
 import item_spotlight_card from "./items/spotlight-card.ts"
+import item_stacked_bar_chart from "./items/stacked-bar-chart.ts"
 import item_stacking_cards from "./items/stacking-cards.ts"
 import item_stats_01 from "./items/stats-01.ts"
 import item_stats_02 from "./items/stats-02.ts"
+import item_status_01 from "./items/status-01.ts"
 import item_status_dot from "./items/status-dot.ts"
 import item_stepper from "./items/stepper.ts"
 import item_sticky_notes from "./items/sticky-notes.ts"
@@ -290,6 +308,8 @@ import item_time_picker from "./items/time-picker.ts"
 import item_timeline from "./items/timeline.ts"
 import item_toast_stack from "./items/toast-stack.ts"
 import item_toggle_switch from "./items/toggle-switch.ts"
+import item_tooltip from "./items/tooltip.ts"
+import item_transfer_list from "./items/transfer-list.ts"
 import item_tree_view from "./items/tree-view.ts"
 import item_trip_01 from "./items/trip-01.ts"
 import item_typewriter_machine from "./items/typewriter-machine.ts"
@@ -326,6 +346,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_aquarium,
   item_arc_globe,
   item_area_chart,
+  item_article_01,
   item_artist_01,
   item_audio_waveform,
   item_aurora_background,
@@ -336,6 +357,8 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_bar_loader,
   item_beam_rain,
   item_bento_01,
+  item_billing_01,
+  item_blog_01,
   item_blur_text,
   item_boarding_pass,
   item_booking_01,
@@ -350,6 +373,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_candle,
   item_card_file,
   item_card_stack,
+  item_careers_01,
   item_carousel_3d,
   item_cassette_player,
   item_changelog_01,
@@ -362,6 +386,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_combobox,
   item_command_menu,
   item_comment_thread,
+  item_comparison_01,
   item_compass,
   item_compose_refs,
   item_confetti_burst,
@@ -379,6 +404,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_cta_04,
   item_cta_05,
   item_cube_3d,
+  item_currency_input,
   item_custom_cursor,
   item_dartboard,
   item_data_table,
@@ -433,6 +459,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_grid_pattern,
   item_growing_plant,
   item_gumball_machine,
+  item_help_01,
   item_hero_01,
   item_hero_02,
   item_hero_03,
@@ -446,16 +473,20 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_hero_11,
   item_hero_12,
   item_hero_13,
+  item_histogram,
   item_holo_card,
   item_horizontal_scroll_gallery,
   item_hourglass,
+  item_hover_card,
   item_image_compare,
   item_image_parallax,
   item_infinite_grid,
   item_ink_reveal,
   item_instant_camera,
+  item_integrations_01,
   item_interaction_shelf,
   item_invitation_01,
+  item_json_viewer,
   item_kanban_board,
   item_kbd,
   item_keyboard,
@@ -465,6 +496,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_led_ticker,
   item_light_switch_panel,
   item_like_button,
+  item_line_chart,
   item_login_01,
   item_logo_cloud_01,
   item_logo_cloud_02,
@@ -551,6 +583,8 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_rubber_stamp,
   item_saas_landing,
   item_safe_dial,
+  item_sankey_diagram,
+  item_scatter_plot,
   item_score_gauge,
   item_scramble_text,
   item_scratch_card,
@@ -558,10 +592,12 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_scroll_progress,
   item_segmented_control,
   item_service_bell,
+  item_settings_01,
   item_shimmer_button,
   item_shop_dashboard,
   item_showreel_player,
   item_signature_pad,
+  item_signup_01,
   item_size_guide_01,
   item_skeleton_shimmer,
   item_sketch_pad,
@@ -577,9 +613,11 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_spirit_level,
   item_split_flap,
   item_spotlight_card,
+  item_stacked_bar_chart,
   item_stacking_cards,
   item_stats_01,
   item_stats_02,
+  item_status_01,
   item_status_dot,
   item_stepper,
   item_sticky_notes,
@@ -604,6 +642,8 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_timeline,
   item_toast_stack,
   item_toggle_switch,
+  item_tooltip,
+  item_transfer_list,
   item_tree_view,
   item_trip_01,
   item_typewriter_machine,
