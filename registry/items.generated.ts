@@ -39,6 +39,7 @@ import item_card_stack from "./items/card-stack.ts"
 import item_carousel_3d from "./items/carousel-3d.ts"
 import item_cassette_player from "./items/cassette-player.ts"
 import item_changelog_01 from "./items/changelog-01.ts"
+import item_changeover from "./items/changeover.ts"
 import item_chat_thread from "./items/chat-thread.ts"
 import item_circular_text from "./items/circular-text.ts"
 import item_claw_machine from "./items/claw-machine.ts"
@@ -72,7 +73,6 @@ import item_delete_account_01 from "./items/delete-account-01.ts"
 import item_depth_card from "./items/depth-card.ts"
 import item_destinations_01 from "./items/destinations-01.ts"
 import item_dice_roller from "./items/dice-roller.ts"
-import item_dinner_rush from "./items/dinner-rush.ts"
 import item_dock from "./items/dock.ts"
 import item_donut_chart from "./items/donut-chart.ts"
 import item_dot_pattern from "./items/dot-pattern.ts"
@@ -348,6 +348,7 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_carousel_3d,
   item_cassette_player,
   item_changelog_01,
+  item_changeover,
   item_chat_thread,
   item_circular_text,
   item_claw_machine,
@@ -381,7 +382,6 @@ export const itemDefinitions: RegistryItemDefinition[] = [
   item_depth_card,
   item_destinations_01,
   item_dice_roller,
-  item_dinner_rush,
   item_dock,
   item_donut_chart,
   item_dot_pattern,
