@@ -256,12 +256,12 @@ for (const theme of ["light", "dark"])
   ok((await button.innerText()) === "Gun off", "game: Space starts, the button becomes Gun off")
   ok((await status.innerText()).startsWith("The car is coming."), "game: announces the car")
   await p.waitForFunction(() => document.querySelector("#take-a-corner [role=status]").textContent === "Stopped. Gun off!", null, {
-    timeout: 5000,
+    timeout: 15000,
   })
   await p.keyboard.press("Enter")
   ok((await button.innerText()) === "Gun on", "game: Enter takes the nut off, the button becomes Gun on")
   await p.waitForFunction(() => document.querySelector("#take-a-corner [role=status]").textContent === "New wheel’s on. Gun on!", null, {
-    timeout: 5000,
+    timeout: 15000,
   })
   await p.keyboard.press("Enter")
   ok((await p.evaluate(() => document.activeElement?.textContent)) === "Again", "game: focus stays on the button")

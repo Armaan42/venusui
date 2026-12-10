@@ -1,314 +1,28 @@
 import * as React from "react"
 import * as THREE from "three"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js"
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js"
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js"
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js"
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 
+import {
+  box,
+  buildCar,
+  buildFigure,
+  buildGun,
+  buildTyre,
+  buildTyreStack,
+  materials,
+  pose,
+  setRod,
+} from "@/registry/default/blocks/pit-stop/components/pit-stop-models"
 import { palette, stopAt, TYRE_RADIUS, type PitPlan, type StopFrame } from "@/registry/default/blocks/pit-stop/components/pit-stop-scene"
 import { easeInOut, span } from "@/registry/default/ui/scroll-story"
 
 /** Where the camera is: following the story, or watching the front left corner for the game. */
 export type Shot = "story" | "corner"
-
-/* ------------------------------------------------------------------ materials */
-
-function materials() {
-  return {
-    paint: new THREE.MeshPhysicalMaterial({ color: "#e4e7e3", roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 }),
-    carbon: new THREE.MeshStandardMaterial({ color: "#111315", roughness: 0.45, metalness: 0.3 }),
-    accent: new THREE.MeshStandardMaterial({ color: palette.go, roughness: 0.4 }),
-    rubber: new THREE.MeshStandardMaterial({ color: "#121314", roughness: 0.92 }),
-    rim: new THREE.MeshStandardMaterial({ color: "#2a2e31", roughness: 0.3, metalness: 0.85 }),
-    nut: new THREE.MeshStandardMaterial({ color: "#c8cccd", roughness: 0.25, metalness: 0.9 }),
-    oldBand: new THREE.MeshStandardMaterial({ color: "#7d8285", roughness: 0.6 }),
-    suit: new THREE.MeshStandardMaterial({ color: "#2c3135", roughness: 0.75 }),
-    helmet: new THREE.MeshPhysicalMaterial({ color: "#eceeec", roughness: 0.25, clearcoat: 1 }),
-    helmetUp: new THREE.MeshStandardMaterial({ color: palette.go, emissive: palette.go, emissiveIntensity: 0.6, roughness: 0.3 }),
-    tool: new THREE.MeshStandardMaterial({ color: "#3a3f43", roughness: 0.4, metalness: 0.6 }),
-    line: new THREE.MeshStandardMaterial({ color: "#a7aca9", roughness: 0.8 }),
-    wall: new THREE.MeshStandardMaterial({ color: "#232629", roughness: 0.9 }),
-    garageFloor: new THREE.MeshStandardMaterial({ color: "#141719", roughness: 0.6 }),
-    garageWall: new THREE.MeshStandardMaterial({ color: "#181b1d", roughness: 0.9 }),
-    strip: new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#f4f6f4", emissiveIntensity: 1.4 }),
-    lens: new THREE.MeshStandardMaterial({ color: "#1b1e20", emissive: palette.go, emissiveIntensity: 0 }),
-  }
-}
-type Materials = ReturnType<typeof materials>
-
-/* -------------------------------------------------------------------- shapes */
-
-interface Station {
-  x: number
-  /** Half width, and the bottom and top of the section. */
-  w: number
-  bottom: number
-  top: number
-}
-
-/**
- * A smooth body through cross-sections along x. Each section is a superellipse: `power` 2 is an
- * ellipse, higher is boxier.
- */
-function loft(stations: Station[], power = 3, around = 28, between = 4) {
-  const rings: Station[] = []
-  for (let index = 0; index < stations.length - 1; index++) {
-    const a = stations[index]
-    const b = stations[index + 1]
-    for (let step = 0; step < between; step++) {
-      const k = (1 - Math.cos((step / between) * Math.PI)) / 2
-      const mixed = (key: keyof Station) => a[key] + (b[key] - a[key]) * k
-      rings.push({ x: mixed("x"), w: mixed("w"), bottom: mixed("bottom"), top: mixed("top") })
-    }
-  }
-  rings.push(stations[stations.length - 1])
-  const positions: number[] = []
-  const indices: number[] = []
-  const e = 2 / power
-  const curve = (v: number) => Math.sign(v) * Math.abs(v) ** e
-  for (const ring of rings) {
-    const middle = (ring.top + ring.bottom) / 2
-    const half = (ring.top - ring.bottom) / 2
-    for (let index = 0; index <= around; index++) {
-      const angle = -Math.PI / 2 + (index / around) * Math.PI * 2
-      positions.push(ring.x, middle + half * curve(Math.sin(angle)), ring.w * curve(Math.cos(angle)))
-    }
-  }
-  const row = around + 1
-  for (let r = 0; r < rings.length - 1; r++) {
-    for (let index = 0; index < around; index++) {
-      const a = r * row + index
-      const b = a + row
-      indices.push(a, a + 1, b, b, a + 1, b + 1)
-    }
-  }
-  // Close both ends.
-  for (const [r, flip] of [
-    [0, true],
-    [rings.length - 1, false],
-  ] as const) {
-    const ring = rings[r]
-    const centre = positions.length / 3
-    positions.push(ring.x, (ring.top + ring.bottom) / 2, 0)
-    for (let index = 0; index < around; index++) {
-      const a = r * row + index
-      if (flip) indices.push(centre, a + 1, a)
-      else indices.push(centre, a, a + 1)
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  return geometry
-}
-
-const UP = new THREE.Vector3(0, 1, 0)
-/** Places a unit-long, y-axis mesh as a rod from `a` to `b`. */
-function setRod(mesh: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
-  const direction = new THREE.Vector3().subVectors(b, a)
-  const length = direction.length()
-  mesh.position.copy(a).addScaledVector(direction, 0.5)
-  mesh.quaternion.setFromUnitVectors(UP, direction.normalize())
-  mesh.scale.set(1, length, 1)
-}
-
-function box(material: THREE.Material, size: [number, number, number], at: [number, number, number], rotation?: [number, number, number]) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material)
-  mesh.position.set(...at)
-  if (rotation) mesh.rotation.set(...rotation)
-  return mesh
-}
-
-function rod(material: THREE.Material, radius: number, a: [number, number, number], b: [number, number, number]) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 8), material)
-  setRod(mesh, new THREE.Vector3(...a), new THREE.Vector3(...b))
-  return mesh
-}
-
-/** An open-wheel race car without its wheels, pointing along +x, its middle between the axles. */
-function buildCar(m: Materials) {
-  const car = new THREE.Group()
-  const tub = loft(
-    [
-      { x: 3.05, w: 0.05, bottom: 0.15, top: 0.21 },
-      { x: 2.7, w: 0.1, bottom: 0.13, top: 0.29 },
-      { x: 2.2, w: 0.16, bottom: 0.11, top: 0.39 },
-      { x: 1.6, w: 0.21, bottom: 0.1, top: 0.48 },
-      { x: 1.0, w: 0.27, bottom: 0.08, top: 0.57 },
-      { x: 0.5, w: 0.34, bottom: 0.06, top: 0.63 },
-      { x: -0.4, w: 0.36, bottom: 0.05, top: 0.66 },
-      { x: -1.0, w: 0.32, bottom: 0.05, top: 0.62 },
-      { x: -1.6, w: 0.25, bottom: 0.06, top: 0.52 },
-      { x: -2.2, w: 0.17, bottom: 0.08, top: 0.42 },
-      { x: -2.55, w: 0.1, bottom: 0.12, top: 0.33 },
-    ],
-    2.6,
-  )
-  const sidepods = loft(
-    [
-      { x: 0.5, w: 0.38, bottom: 0.12, top: 0.42 },
-      { x: 0.25, w: 0.7, bottom: 0.08, top: 0.5 },
-      { x: -0.6, w: 0.7, bottom: 0.06, top: 0.48 },
-      { x: -1.25, w: 0.5, bottom: 0.06, top: 0.38 },
-      { x: -1.75, w: 0.3, bottom: 0.07, top: 0.3 },
-    ],
-    5,
-  )
-  const cover = loft(
-    [
-      { x: 0.3, w: 0.12, bottom: 0.5, top: 0.86 },
-      { x: 0.0, w: 0.16, bottom: 0.5, top: 0.97 },
-      { x: -0.6, w: 0.14, bottom: 0.5, top: 0.86 },
-      { x: -1.5, w: 0.1, bottom: 0.44, top: 0.64 },
-      { x: -2.35, w: 0.05, bottom: 0.34, top: 0.44 },
-    ],
-    2.4,
-  )
-  car.add(new THREE.Mesh(tub, m.paint), new THREE.Mesh(sidepods, m.paint), new THREE.Mesh(cover, m.paint))
-
-  // The fin along the engine cover, in the accent colour.
-  const fin = new THREE.Shape()
-  fin.moveTo(-0.5, 0.9)
-  fin.lineTo(-2.45, 0.86)
-  fin.lineTo(-2.45, 0.52)
-  fin.lineTo(-1.5, 0.6)
-  fin.closePath()
-  const finMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: 0.014, bevelEnabled: false }), m.accent)
-  finMesh.position.z = -0.007
-  car.add(finMesh)
-
-  // Cockpit, driver and halo.
-  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), m.carbon)
-  cockpit.scale.set(0.42, 0.08, 0.21)
-  cockpit.position.set(0.55, 0.62, 0)
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), m.accent)
-  helmet.position.set(0.42, 0.7, 0)
-  const halo = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(
-        [
-          [0.02, 0.64, -0.27],
-          [0.2, 0.8, -0.26],
-          [0.6, 0.83, -0.19],
-          [0.86, 0.8, 0],
-          [0.6, 0.83, 0.19],
-          [0.2, 0.8, 0.26],
-          [0.02, 0.64, 0.27],
-        ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-      ),
-      40,
-      0.024,
-      8,
-    ),
-    m.carbon,
-  )
-  car.add(cockpit, helmet, halo, rod(m.carbon, 0.024, [0.86, 0.8, 0], [1.02, 0.56, 0]))
-
-  // Floor, wings and mirrors.
-  car.add(box(m.carbon, [3.5, 0.03, 1.45], [-0.55, 0.045, 0]))
-  car.add(box(m.carbon, [0.38, 0.025, 1.9], [2.86, 0.09, 0]))
-  car.add(box(m.carbon, [0.26, 0.02, 1.78], [2.68, 0.17, 0], [0, 0, 0.28]))
-  for (const side of [-1, 1]) {
-    car.add(box(m.accent, [0.5, 0.2, 0.016], [2.8, 0.14, side * 0.95]))
-    car.add(box(m.carbon, [0.6, 0.48, 0.016], [-2.72, 0.78, side * 0.5]))
-    car.add(rod(m.carbon, 0.012, [0.9, 0.58, side * 0.3], [0.95, 0.68, side * 0.48]))
-    car.add(box(m.paint, [0.07, 0.06, 0.14], [0.95, 0.7, side * 0.52]))
-    // Suspension arms out to each hub.
-    for (const axle of [1.6, -1.6]) {
-      const inner = axle > 0 ? 0.2 : 0.24
-      car.add(rod(m.carbon, 0.016, [axle - 0.22, 0.42, side * inner], [axle, 0.42, side * 0.66]))
-      car.add(rod(m.carbon, 0.016, [axle + 0.22, 0.2, side * inner], [axle, 0.24, side * 0.66]))
-      car.add(rod(m.carbon, 0.016, [axle - 0.22, 0.2, side * inner], [axle, 0.24, side * 0.66]))
-    }
-  }
-  car.add(box(m.carbon, [0.36, 0.03, 1.0], [-2.76, 0.93, 0]))
-  car.add(box(m.carbon, [0.24, 0.025, 1.0], [-2.6, 1.02, 0], [0, 0, -0.3]))
-  car.add(box(m.carbon, [0.1, 0.5, 0.03], [-2.62, 0.62, 0]))
-  return car
-}
-
-/** A tyre on its rim, axle along z, with a coloured band on both sidewalls: the accent for new, grey for old. */
-function buildTyre(m: Materials, fresh: boolean) {
-  const tyre = new THREE.Group()
-  const half = 0.19
-  const profile = [
-    [0.22, -half],
-    [0.32, -half],
-    [0.35, -half + 0.03],
-    [TYRE_RADIUS, -half + 0.07],
-    [TYRE_RADIUS, half - 0.07],
-    [0.35, half - 0.03],
-    [0.32, half],
-    [0.22, half],
-  ].map(([r, y]) => new THREE.Vector2(r, y))
-  const rubber = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), m.rubber)
-  rubber.rotation.x = Math.PI / 2
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, half * 1.9, 28, 1, true), m.rim)
-  rim.rotation.x = Math.PI / 2
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 28), m.rim)
-  disc.rotation.x = Math.PI / 2
-  tyre.add(rubber, rim, disc)
-  for (const side of [-1, 1]) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 6, 48), fresh ? m.accent : m.oldBand)
-    band.position.z = side * half
-    tyre.add(band)
-  }
-  const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, half * 2 + 0.05, 6), m.nut)
-  nut.rotation.x = Math.PI / 2
-  nut.name = "nut"
-  tyre.add(nut)
-  return tyre
-}
-
-/** A crew member, facing +z: legs, body, arms and helmet. */
-function buildFigure(m: Materials) {
-  const figure = new THREE.Group()
-  const part = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.name = name
-    figure.add(mesh)
-    return mesh
-  }
-  const leg = new THREE.CapsuleGeometry(0.07, 0.62, 4, 10)
-  part("legL", leg, m.suit)
-  part("legR", leg, m.suit)
-  part("torso", new THREE.CapsuleGeometry(0.17, 0.34, 6, 14), m.suit).scale.z = 0.72
-  const arm = new THREE.CapsuleGeometry(0.05, 0.5, 4, 10)
-  part("armL", arm, m.suit)
-  part("armR", arm, m.suit)
-  part("head", new THREE.SphereGeometry(0.118, 18, 12), m.helmet)
-  return figure
-}
-
-/** Poses a figure standing or kneeling, with the right arm up when the job is done. */
-function pose(figure: THREE.Group, kneeling: boolean, handUp: boolean, m: Materials) {
-  const get = (name: string) => figure.getObjectByName(name) as THREE.Mesh
-  const legs = kneeling ? 0.5 : 1
-  const hip = kneeling ? 0.36 : 0.8
-  for (const [name, x] of [
-    ["legL", -0.09],
-    ["legR", 0.09],
-  ] as const) {
-    const leg = get(name)
-    leg.scale.y = legs
-    leg.position.set(x, hip / 2 + 0.02, 0)
-  }
-  const chest = hip + 0.34
-  get("torso").position.set(0, chest, 0)
-  get("head").position.set(0, chest + 0.5, 0)
-  get("head").material = handUp ? m.helmetUp : m.helmet
-  // Arms reach forward to the work; the right one goes straight up when the wheel is done.
-  const reach = kneeling ? -1.0 : -0.35
-  const left = get("armL")
-  left.position.set(-0.23, chest - 0.06, 0.1)
-  left.rotation.set(reach, 0, 0)
-  const right = get("armR")
-  if (handUp) {
-    right.position.set(0.22, chest + 0.5, 0)
-    right.rotation.set(0, 0, 0.12)
-  } else {
-    right.position.set(0.23, chest - 0.06, 0.1)
-    right.rotation.set(reach, 0, 0)
-  }
-}
 
 /* --------------------------------------------------------------------- camera */
 
@@ -360,64 +74,133 @@ function cameraAt(keys: Key[], t: number, back: number) {
 
 /* ---------------------------------------------------------------------- world */
 
-/** A seeded speckle texture for the asphalt, so every visit looks the same. */
-function asphaltTexture() {
-  const size = 256
+/** A seeded random number generator, so every visit looks the same. */
+function seeded(seed: number) {
+  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+}
+
+function canvasTexture(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = size
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext("2d")
-  if (ctx) {
-    ctx.fillStyle = "#101213"
-    ctx.fillRect(0, 0, size, size)
-    let seed = 7
-    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-    for (let index = 0; index < 5000; index++) {
-      const shade = 14 + Math.floor(random() * 18)
-      ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 3})`
-      ctx.fillRect(random() * size, random() * size, 1 + random() * 1.5, 1 + random() * 1.5)
-    }
-  }
+  if (ctx) paint(ctx)
   const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(24, 10)
   texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
   return texture
+}
+
+/** Asphalt: dark, with a fine speckle of lighter and darker stones. */
+function asphaltTexture() {
+  const random = seeded(7)
+  const texture = canvasTexture(512, 512, (ctx) => {
+    ctx.fillStyle = "#121415"
+    ctx.fillRect(0, 0, 512, 512)
+    for (let index = 0; index < 22000; index++) {
+      const shade = 10 + Math.floor(random() * 26)
+      ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 3})`
+      ctx.fillRect(random() * 512, random() * 512, 1 + random() * 1.6, 1 + random() * 1.6)
+    }
+  })
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(16, 7)
+  return texture
+}
+
+/** Rubber laid down by cars braking into their boxes: streaks along the lane. */
+function skidTexture() {
+  const random = seeded(11)
+  const texture = canvasTexture(1024, 64, (ctx) => {
+    for (let index = 0; index < 60; index++) {
+      const y = 8 + random() * 48
+      const start = random() * 1024
+      const gradient = ctx.createLinearGradient(start, 0, start + 200 + random() * 500, 0)
+      const alpha = 0.15 + random() * 0.35
+      gradient.addColorStop(0, "rgba(0,0,0,0)")
+      gradient.addColorStop(0.3, `rgba(0,0,0,${alpha})`)
+      gradient.addColorStop(1, "rgba(0,0,0,0)")
+      ctx.fillStyle = gradient
+      ctx.fillRect(start, y, 700, 1 + random() * 3)
+    }
+  })
+  texture.wrapS = THREE.RepeatWrapping
+  texture.repeat.set(6, 1)
+  return texture
+}
+
+/** A soft dark blob, for the shadow right under the car where the light can't reach. */
+function contactTexture() {
+  return canvasTexture(256, 128, (ctx) => {
+    const gradient = ctx.createRadialGradient(128, 64, 4, 128, 64, 128)
+    gradient.addColorStop(0, "rgba(0,0,0,0.75)")
+    gradient.addColorStop(0.55, "rgba(0,0,0,0.45)")
+    gradient.addColorStop(1, "rgba(0,0,0,0)")
+    ctx.fillStyle = gradient
+    ctx.save()
+    ctx.scale(1, 0.5)
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.restore()
+  })
+}
+
+/** The team's name on the garage's back wall. */
+function wallTexture() {
+  return canvasTexture(1024, 160, (ctx) => {
+    ctx.fillStyle = "#15181a"
+    ctx.fillRect(0, 0, 1024, 160)
+    ctx.fillStyle = palette.go
+    ctx.fillRect(0, 150, 1024, 4)
+    ctx.fillStyle = "#d9dcd9"
+    ctx.font = "600 64px system-ui, sans-serif"
+    ctx.textBaseline = "middle"
+    ctx.fillText("VIREO RACING", 48, 78)
+  })
 }
 
 /** The pit box in 3D. Call `render` with a moment of the stop whenever it should be drawn. */
 export class PitWorld {
   private renderer: THREE.WebGLRenderer
+  private composer: EffectComposer
+  private occlusion: GTAOPass
+  /** 2 draws with ambient occlusion and bloom, 1 with bloom only, 0 straight to the screen. */
+  private quality = 2
+  private frames = 0
+  private slowFrames = 0
   private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 120)
+  private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 140)
   private m = materials()
   private car: THREE.Group
+  private contact: THREE.Mesh
   private tyres = new Map<string, THREE.Group>()
   private figures = new Map<string, THREE.Group>()
-  private guns = new Map<string, THREE.Mesh>()
+  private guns = new Map<string, THREE.Group>()
+  private hoses = new Map<string, THREE.Mesh>()
   private bars = new Map<string, THREE.Mesh>()
   private releaseLight: THREE.PointLight
-  private releasePole: THREE.Group
+  private release: THREE.Group
   private environment: THREE.WebGLRenderTarget
   private width = 1
   private height = 1
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 0.95
+    this.renderer.toneMappingExposure = 0.92
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     const background = new THREE.Color(palette.asphalt)
     this.scene.background = background
-    this.scene.fog = new THREE.Fog(background, 20, 52)
+    this.scene.fog = new THREE.Fog(background, 22, 60)
 
     const pmrem = new THREE.PMREMGenerator(this.renderer)
     this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04)
     pmrem.dispose()
     this.scene.environment = this.environment.texture
-    this.scene.environmentIntensity = 0.22
+    this.scene.environmentIntensity = 0.3
 
     this.buildLane()
+    this.buildGarage()
     this.buildLights()
     this.car = buildCar(this.m)
     this.car.traverse((node) => {
@@ -425,90 +208,163 @@ export class PitWorld {
       node.receiveShadow = true
     })
     this.scene.add(this.car)
+    this.contact = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 2.6),
+      new THREE.MeshBasicMaterial({ map: contactTexture(), transparent: true, depthWrite: false }),
+    )
+    this.contact.rotation.x = -Math.PI / 2
+    this.contact.position.y = 0.006
+    this.contact.renderOrder = 1
+    this.scene.add(this.contact)
 
-    // The release light on its pole, at the front left of the box.
-    this.releasePole = new THREE.Group()
-    this.releasePole.position.set(4.4, 0, -3.3)
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 10), this.m.tool)
-    pole.position.y = 1.15
-    const head = box(this.m.tool, [0.16, 0.34, 0.34], [-0.02, 2.35, 0])
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), this.m.lens)
-    lens.rotation.y = -Math.PI / 2
-    lens.position.set(-0.11, 2.35, 0)
-    this.releaseLight = new THREE.PointLight(palette.go, 0, 7, 2)
-    this.releaseLight.position.set(-0.35, 2.35, 0)
-    this.releasePole.add(pole, head, lens, this.releaseLight)
-    this.scene.add(this.releasePole)
+    // The overhead gantry the guns' air lines hang from, with the release light out over the nose.
+    this.release = new THREE.Group()
+    const steel = this.m.steel
+    for (const x of [-1.9, 1.9]) this.release.add(box(steel, [0.14, 0.14, 6.6], [x, 3.75, 0.1]))
+    for (const z of [-2.9, 0, 3.0]) this.release.add(box(steel, [3.94, 0.12, 0.12], [0, 3.75, z]))
+    this.release.add(box(steel, [2.3, 0.12, 0.12], [3.0, 3.75, 0]))
+    for (const [x, z] of [
+      [1.9, -1.6],
+      [1.9, 1.6],
+      [-1.9, -1.6],
+      [-1.9, 1.6],
+    ]) {
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 20), this.m.gun)
+      reel.rotation.x = Math.PI / 2
+      reel.position.set(x, 3.6, z)
+      this.release.add(reel)
+    }
+    this.release.add(box(steel, [0.04, 0.5, 0.04], [4.05, 3.45, 0]))
+    this.release.add(box(this.m.chest, [0.22, 0.42, 0.7], [4.05, 3.0, 0], undefined, 0.03))
+    for (const z of [-0.2, 0.2]) {
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.1, 28), this.m.lens)
+      lens.rotation.y = -Math.PI / 2
+      lens.position.set(3.935, 3.0, z)
+      this.release.add(lens)
+    }
+    this.releaseLight = new THREE.PointLight(palette.go, 0, 8, 2)
+    this.releaseLight.position.set(3.6, 3.0, 0)
+    this.release.add(this.releaseLight)
+    this.release.traverse((node) => (node.castShadow = true))
+    this.scene.add(this.release)
+
+    // Rendered with ambient occlusion for the soft dark where things meet, and a little bloom on the lights.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    this.composer = new EffectComposer(this.renderer, target)
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.occlusion = new GTAOPass(this.scene, this.camera, 1, 1)
+    this.occlusion.blendIntensity = 0.9
+    this.occlusion.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.2, thickness: 1, scale: 1.1, samples: 12, distanceFallOff: 1 })
+    this.composer.addPass(this.occlusion)
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.45, 1.05))
+    this.composer.addPass(new OutputPass())
+  }
+
+  private add(mesh: THREE.Object3D, shadows: "cast" | "receive" | "both" | "none" = "both") {
+    mesh.traverse((node) => {
+      node.castShadow = shadows === "cast" || shadows === "both"
+      node.receiveShadow = shadows === "receive" || shadows === "both"
+    })
+    this.scene.add(mesh)
+    return mesh
+  }
+
+  private paintLine(x0: number, x1: number, z0: number, z1: number) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x1 - x0) || 0.08, Math.abs(z1 - z0) || 0.08), this.m.line)
+    line.rotation.x = -Math.PI / 2
+    line.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2)
+    this.add(line, "receive")
   }
 
   private buildLane() {
     const m = this.m
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 34),
-      new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.92, color: "#ffffff" }),
+      new THREE.PlaneGeometry(90, 36),
+      new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.88, color: "#ffffff" }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.z = 1
-    ground.receiveShadow = true
-    this.scene.add(ground)
+    this.add(ground, "receive")
 
-    const paintLine = (x0: number, x1: number, z0: number, z1: number) => {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x1 - x0) || 0.08, Math.abs(z1 - z0) || 0.08), m.line)
-      line.rotation.x = -Math.PI / 2
-      line.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2)
-      line.receiveShadow = true
-      this.scene.add(line)
+    // Rubber streaks where cars brake into their boxes, along each wheel's line.
+    const skid = new THREE.MeshBasicMaterial({ map: skidTexture(), transparent: true, opacity: 0.55, depthWrite: false })
+    for (const z of [-0.85, 0.85]) {
+      const streak = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.5), skid)
+      streak.rotation.x = -Math.PI / 2
+      streak.position.set(0, 0.003, z)
+      this.scene.add(streak)
     }
+
     // The fast lane's edge, dashed; the box; and where each wheel should stop.
-    for (let x = -40; x < 40; x += 1.6) paintLine(x, x + 0.9, -2.6, -2.6)
-    paintLine(-40, 40, -3.95, -3.95)
-    paintLine(-4.2, -4.2, -2.6, 3.2)
-    paintLine(4.2, 4.2, -2.6, 3.2)
+    for (let x = -45; x < 45; x += 1.6) this.paintLine(x, x + 0.9, -2.6, -2.6)
+    this.paintLine(-45, 45, -3.95, -3.95)
+    this.paintLine(-4.2, -4.2, -2.6, 3.2)
+    this.paintLine(4.2, 4.2, -2.6, 3.2)
+    this.paintLine(3.6, 3.6, -1.2, 1.2)
     for (const x of [1.6, -1.6])
       for (const z of [-0.85, 0.85]) {
-        paintLine(x - 0.5, x + 0.5, z, z)
-        paintLine(x, x, z - 0.3, z + 0.3)
+        this.paintLine(x - 0.5, x + 0.5, z, z)
+        this.paintLine(x, x, z - 0.3, z + 0.3)
       }
 
-    // The pit wall, and the garages behind the box.
-    const wall = box(m.wall, [80, 1.05, 0.4], [0, 0.525, -4.35])
-    wall.castShadow = wall.receiveShadow = true
-    this.scene.add(wall)
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 4.4), m.garageFloor)
+    // The pit wall, with a catch fence above it.
+    this.add(box(m.wall, [90, 1.05, 0.4], [0, 0.525, -4.35]))
+    this.add(box(m.steel, [90, 0.06, 0.06], [0, 1.08, -4.35]), "none")
+    for (let x = -44; x <= 44; x += 4) this.add(box(m.steel, [0.06, 2.6, 0.06], [x, 2.35, -4.4]), "cast")
+    const fence = new THREE.Mesh(new THREE.PlaneGeometry(90, 2.5), m.fence)
+    fence.position.set(0, 2.35, -4.4)
+    this.scene.add(fence)
+  }
+
+  private buildGarage() {
+    const m = this.m
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 4.4), m.garageFloor)
     floor.rotation.x = -Math.PI / 2
     floor.position.set(0, 0.002, 5.4)
-    floor.receiveShadow = true
-    this.scene.add(floor)
-    paintLine(-40, 40, 3.2, 3.2)
-    const back = box(m.garageWall, [80, 4.2, 0.2], [0, 2.1, 7.6])
-    back.receiveShadow = true
-    this.scene.add(back)
-    for (const x of [-32.5, -19.5, -6.5, 6.5, 19.5, 32.5]) {
-      const divider = box(m.garageWall, [0.2, 4.2, 4.4], [x, 2.1, 5.4])
-      divider.castShadow = divider.receiveShadow = true
-      this.scene.add(divider)
-    }
+    this.add(floor, "receive")
+    this.paintLine(-45, 45, 3.2, 3.2)
+    this.add(box(m.garageWall, [90, 4.2, 0.2], [0, 2.1, 7.6]), "receive")
+    for (const x of [-32.5, -19.5, -6.5, 6.5, 19.5, 32.5]) this.add(box(m.garageWall, [0.2, 4.2, 4.4], [x, 2.1, 5.4]))
     for (const x of [-26, -13, 0, 13, 26]) for (const z of [4.4, 6.4]) this.scene.add(box(m.strip, [8.5, 0.05, 0.16], [x, 4.0, z]))
+
+    // Our garage: the team's name on the back wall, screens, tyre stacks in blankets and tool chests.
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.0), new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.7 }))
+    name.position.set(-1.2, 2.9, 7.49)
+    name.rotation.y = Math.PI
+    this.scene.add(name)
+    for (const x of [3.2, 4.6]) this.scene.add(box(m.screen, [1.2, 0.7, 0.05], [x, 2.6, 7.46], undefined, 0.02))
+    for (const [x, z, count] of [
+      [-5.3, 4.4, 4],
+      [-5.3, 5.3, 3],
+      [-4.4, 6.8, 4],
+      [5.4, 4.6, 3],
+    ]) {
+      const stack = buildTyreStack(m, count)
+      stack.position.set(x, 0, z)
+      this.add(stack)
+    }
+    for (const x of [1.4, 2.7]) this.add(box(m.chest, [1.1, 1.0, 0.55], [x, 0.5, 7.15], undefined, 0.04))
   }
 
   private buildLights() {
-    this.scene.add(new THREE.HemisphereLight("#c4ccd0", "#0b0d0f", 0.22))
+    this.scene.add(new THREE.HemisphereLight("#c4ccd0", "#0b0d0f", 0.25))
     // One pool of light over the box; everything else falls away into the dark.
-    const key = new THREE.SpotLight("#ffffff", 380, 30, 0.48, 0.85, 2)
-    key.position.set(0.6, 10.5, 1.6)
-    key.target.position.set(0.3, 0, 0.4)
+    const key = new THREE.SpotLight("#fffdf8", 300, 30, 0.5, 0.8, 2)
+    key.position.set(0.6, 10.5, 1.4)
+    key.target.position.set(0.3, 0, 0.3)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
-    key.shadow.bias = -0.0004
+    key.shadow.bias = -0.0003
     key.shadow.normalBias = 0.02
+    key.shadow.radius = 4
     key.shadow.camera.near = 4
     key.shadow.camera.far = 20
     this.scene.add(key, key.target)
-    const garage = new THREE.SpotLight("#eef2f0", 40, 16, 1.0, 1, 2)
-    garage.position.set(0, 3.9, 5.6)
-    garage.target.position.set(0, 0, 0.6)
+    const garage = new THREE.SpotLight("#eef2f0", 32, 16, 1.1, 1, 2)
+    garage.position.set(0, 3.9, 5.8)
+    garage.target.position.set(0, 0, 1.5)
     this.scene.add(garage, garage.target)
-    const rim = new THREE.DirectionalLight("#9fb4c0", 0.7)
+    const rim = new THREE.DirectionalLight("#a7bac6", 0.8)
     rim.position.set(-2, 5, -10)
     this.scene.add(rim)
   }
@@ -518,80 +374,58 @@ export class PitWorld {
     this.height = Math.max(1, height)
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(this.width, this.height, false)
+    this.composer.setPixelRatio(ratio)
+    this.composer.setSize(this.width, this.height)
   }
 
-  private tyre(id: string, fresh: boolean) {
-    let tyre = this.tyres.get(id)
-    if (!tyre) {
-      tyre = buildTyre(this.m, fresh)
-      tyre.traverse((node) => {
-        node.castShadow = true
-        node.receiveShadow = true
-      })
-      this.tyres.set(id, tyre)
-      this.scene.add(tyre)
+  private keep<T extends THREE.Object3D>(store: Map<string, T>, id: string, make: () => T) {
+    let object = store.get(id)
+    if (!object) {
+      object = make()
+      store.set(id, object)
+      this.add(object, "cast")
     }
-    return tyre
-  }
-
-  private figure(id: string) {
-    let figure = this.figures.get(id)
-    if (!figure) {
-      figure = buildFigure(this.m)
-      figure.traverse((node) => (node.castShadow = true))
-      this.figures.set(id, figure)
-      this.scene.add(figure)
-    }
-    return figure
-  }
-
-  private rod(store: Map<string, THREE.Mesh>, id: string, radius: number) {
-    let mesh = store.get(id)
-    if (!mesh) {
-      mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 10), this.m.tool)
-      mesh.castShadow = true
-      store.set(id, mesh)
-      this.scene.add(mesh)
-    }
-    return mesh
+    object.visible = true
+    return object
   }
 
   private place(frame: StopFrame, t: number) {
     this.car.position.set(frame.carX, 0.06 * frame.lift, 0)
+    this.contact.position.x = frame.carX - 0.2
+    ;(this.contact.material as THREE.MeshBasicMaterial).opacity = 1 - 0.35 * frame.lift
 
     const used = new Set<THREE.Object3D>()
     for (const at of frame.tyres) {
-      const tyre = this.tyre(at.id, at.fresh)
-      tyre.visible = true
+      const tyre = this.keep(this.tyres, at.id, () => buildTyre(this.m, at.fresh))
+      tyre.traverse((node) => (node.receiveShadow = true))
       tyre.position.set(at.x, at.y, at.z)
       tyre.rotation.set(0, 0, at.onCar ? -frame.carX / TYRE_RADIUS : 0)
+      const nut = tyre.getObjectByName("nut")
+      if (nut) nut.rotation.y = 0
       used.add(tyre)
     }
 
     for (const person of frame.crew) {
-      const figure = this.figure(person.id)
-      figure.visible = true
+      const figure = this.keep(this.figures, person.id, () => buildFigure(this.m))
       figure.position.set(person.at.x, 0, person.at.z)
       figure.rotation.y = Math.atan2(person.facing.x - person.at.x, person.facing.z - person.at.z)
-      pose(figure, person.kneeling, person.handUp, this.m)
+      pose(figure, person.pose, person.handUp, this.m)
       used.add(figure)
     }
 
-    // Nuts sit still unless a gun is spinning them, so every moment of the stop always looks the same.
-    for (const tyre of this.tyres.values()) {
-      const nut = tyre.getObjectByName("nut")
-      if (nut) nut.rotation.y = 0
-    }
     for (const gun of frame.guns) {
-      const mesh = this.rod(this.guns, gun.id, 0.05)
-      const from = new THREE.Vector3(gun.from.x, 0.5, gun.from.z)
+      // The gun points from the gunner's hands at the hub; on the nut, its socket sits on the wheel's face.
       const hub = new THREE.Vector3(gun.to.x, gun.hubY, gun.to.z)
-      const toward = new THREE.Vector3().subVectors(hub, from)
-      const reach = toward.length() - 0.21
-      const end = from.clone().addScaledVector(toward.normalize(), gun.engaged ? reach : 0.42)
-      setRod(mesh, from.clone().addScaledVector(toward, 0.12), end)
-      mesh.visible = true
-      used.add(mesh)
+      const hands = new THREE.Vector3(gun.from.x, 0.62, gun.from.z)
+      const toward = new THREE.Vector3().subVectors(hub, hands)
+      const reach = toward.length()
+      toward.normalize()
+      const tool = this.keep(this.guns, gun.id, () => buildGun(this.m))
+      const front = gun.engaged ? reach - 0.2 : 0.45
+      tool.position.copy(hands).addScaledVector(toward, front - 0.27)
+      if (!gun.engaged) tool.position.y -= 0.12
+      tool.lookAt(tool.position.clone().add(toward))
+      used.add(tool)
       if (gun.spinning) {
         for (const tyre of this.tyres.values()) {
           if (tyre.visible && tyre.position.distanceTo(hub) < 0.05) {
@@ -600,22 +434,31 @@ export class PitWorld {
           }
         }
       }
+      // Its air line runs up to a reel on the gantry, sagging on the way.
+      const back = tool.position.clone().addScaledVector(toward, -0.16)
+      const reel = new THREE.Vector3(Math.sign(gun.to.x - frame.carX || 1) * 1.9, 3.55, Math.sign(gun.to.z) * 1.6)
+      const sag = back.clone().lerp(reel, 0.5)
+      sag.y = Math.min(back.y, reel.y) + 0.35
+      sag.z += Math.sign(gun.to.z) * 0.5
+      const hose = this.keep(this.hoses, gun.id, () => new THREE.Mesh(new THREE.BufferGeometry(), this.m.hose))
+      hose.geometry.dispose()
+      hose.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(back, sag, reel), 24, 0.022, 6)
+      used.add(hose)
     }
 
     for (const bar of frame.jacks) {
-      const mesh = this.rod(this.bars, bar.id, 0.035)
+      const mesh = this.keep(this.bars, bar.id, () => new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 10), this.m.steel))
       setRod(mesh, new THREE.Vector3(bar.from.x, bar.from.y, bar.from.z), new THREE.Vector3(bar.to.x, bar.to.y, bar.to.z))
-      mesh.visible = true
       used.add(mesh)
     }
 
-    for (const store of [this.tyres, this.figures, this.guns, this.bars])
+    for (const store of [this.tyres, this.figures, this.guns, this.hoses, this.bars] as Map<string, THREE.Object3D>[])
       for (const object of store.values()) object.visible = used.has(object)
 
-    this.releasePole.visible = frame.light !== null
-    this.m.lens.emissiveIntensity = frame.light ? 3 : 0.15
+    this.release.visible = frame.light !== null
     this.m.lens.emissive.set(frame.light ? palette.go : "#5a5f62")
-    this.releaseLight.intensity = frame.light ? 6 : 0
+    this.m.lens.emissiveIntensity = frame.light ? 4 : 0.15
+    this.releaseLight.intensity = frame.light ? 8 : 0
   }
 
   /** Draws the pit box at `t` seconds after the car stops. */
@@ -626,8 +469,9 @@ export class PitWorld {
     const camera = this.camera
     camera.aspect = this.width / this.height
     if (shot === "corner") {
-      camera.fov = narrow ? 46 : 36
-      camera.position.set(4.6, 4.0, -7.2)
+      // Inside the pit wall, so its fence posts never cut across the corner.
+      camera.fov = narrow ? 50 : 40
+      camera.position.set(4.3, 4.3, -3.9)
       camera.lookAt(0.9, 0.35, -0.5)
       camera.clearViewOffset()
     } else {
@@ -645,7 +489,23 @@ export class PitWorld {
       camera.setViewOffset(this.width, this.height, 0, this.height * 0.12, this.width, this.height)
     }
     camera.updateProjectionMatrix()
-    this.renderer.render(this.scene, camera)
+    const began = performance.now()
+    if (this.quality > 0) this.composer.render()
+    else this.renderer.render(this.scene, this.camera)
+    this.adapt(performance.now() - began)
+  }
+
+  /**
+   * On a slow device, steps down: first the ambient occlusion goes, then the bloom, so the game keeps time.
+   * The first few frames are skipped, as they include compiling the shaders.
+   */
+  private adapt(took: number) {
+    if (++this.frames <= 2 || this.quality === 0) return
+    this.slowFrames = took > 200 ? 3 : took > 50 ? this.slowFrames + 1 : 0
+    if (this.slowFrames < 3) return
+    this.slowFrames = 0
+    this.quality--
+    this.occlusion.enabled = this.quality === 2
   }
 
   dispose() {
@@ -657,6 +517,8 @@ export class PitWorld {
         material.dispose()
       }
     })
+    for (const pass of this.composer.passes) pass.dispose()
+    this.composer.dispose()
     this.environment.dispose()
     this.renderer.dispose()
   }
@@ -681,7 +543,7 @@ export function usePitWorld(canvasRef: React.RefObject<HTMLCanvasElement | null>
     }
     worldRef.current = world
     const size = () => {
-      world.resize(canvas.clientWidth, canvas.clientHeight, Math.min(window.devicePixelRatio || 1, 2))
+      world.resize(canvas.clientWidth, canvas.clientHeight, Math.min(window.devicePixelRatio || 1, 1.5))
       redrawRef.current?.()
     }
     size()

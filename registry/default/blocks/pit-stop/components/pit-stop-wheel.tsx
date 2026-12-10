@@ -74,6 +74,7 @@ export function PitStopWheel({ id, className }: { id?: string; className?: strin
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const { worldRef, redrawRef } = usePitWorld(canvasRef)
   const startRef = React.useRef(0)
+  const saidAtRef = React.useRef(0)
   const goRef = React.useRef<Go>({ stopsAt: 0, off: null, on: null, end: 0, away: false })
   const saidRef = React.useRef("")
 
@@ -106,20 +107,24 @@ export function PitStopWheel({ id, className }: { id?: string; className?: strin
 
     redrawRef.current = null
     const tick = () => {
-      const t = (performance.now() - startRef.current) / 1000
+      const now = performance.now()
+      const t = (now - startRef.current) / 1000
       const go = goRef.current
       paint(t, go, go.stopsAt)
       const say = (text: string) => {
         if (saidRef.current === text) return
         saidRef.current = text
+        saidAtRef.current = now
         setMessage(text)
       }
+      // A go only runs out once its prompt has been on screen for the whole wait, so a slow frame or a hidden tab can't skip it.
+      const waited = () => (now - saidAtRef.current) / 1000 > patience
       if (go.off === null) {
         if (t >= go.stopsAt) say("Stopped. Gun off!")
-        if (t > go.stopsAt + patience) return finish({ ...go, end: t })
+        if (t > go.stopsAt + patience && waited()) return finish({ ...go, end: t })
       } else {
         if (t >= seatedAt(go.off)) say("New wheel’s on. Gun on!")
-        if (go.on === null && t > seatedAt(go.off) + patience) return finish({ ...go, end: t })
+        if (go.on === null && t > seatedAt(go.off) + patience && waited()) return finish({ ...go, end: t })
       }
       frame = requestAnimationFrame(tick)
     }

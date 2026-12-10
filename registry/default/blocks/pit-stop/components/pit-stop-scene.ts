@@ -107,13 +107,16 @@ export function clockAt(t: number) {
 
 export type Point = { x: number; z: number }
 
+/** How a crew member stands: kneeling at the wheel, carrying a tyre, on a jack, holding the car steady, or just standing. */
+export type Pose = "stand" | "kneel" | "carry" | "jack" | "brace"
+
 export interface Figure {
   /** Stable name, so the renderer can keep one figure per person. */
   id: string
   at: Point
   /** The point the person faces. */
   facing: Point
-  kneeling: boolean
+  pose: Pose
   handUp: boolean
 }
 
@@ -216,9 +219,15 @@ export function stopAt(t: number, plan: PitPlan): StopFrame {
     )
     const wheelAt = at(car + hub.x, hub.z)
     crew.push(
-      { id: `${corner} gunner`, at: gunner, facing: wheelAt, kneeling: t > -0.6 && t < wheel.up + 0.25, handUp: t >= wheel.up },
-      { id: `${corner} off`, at: offMan, facing: wheelAt, kneeling: false, handUp: false },
-      { id: `${corner} on`, at: onMan, facing: wheelAt, kneeling: false, handUp: false },
+      {
+        id: `${corner} gunner`,
+        at: gunner,
+        facing: wheelAt,
+        pose: t > -0.6 && t < wheel.up + 0.25 ? "kneel" : "stand",
+        handUp: t >= wheel.up,
+      },
+      { id: `${corner} off`, at: offMan, facing: wheelAt, pose: t > -0.6 && t < wheel.off + 0.6 ? "carry" : "stand", handUp: false },
+      { id: `${corner} on`, at: onMan, facing: wheelAt, pose: t < wheel.seated + 0.15 ? "carry" : "stand", handUp: false },
     )
     guns.push({
       id: corner,
@@ -236,9 +245,10 @@ export function stopAt(t: number, plan: PitPlan): StopFrame {
     const front = slide(at(3.7, 0), at(3.7, -2.1), down)
     const rear = slide(slide(at(-4.1, 1.4), at(-3.6, 0), span(t, -0.05, 0.1)), at(-4.1, 1.4), down)
     const center = at(car, 0)
+    const jacking = t > -0.3 && down < 0.6 ? "jack" : "stand"
     crew.push(
-      { id: "front jack", at: front, facing: center, kneeling: false, handUp: false },
-      { id: "rear jack", at: rear, facing: center, kneeling: false, handUp: false },
+      { id: "front jack", at: front, facing: center, pose: jacking, handUp: false },
+      { id: "rear jack", at: rear, facing: center, pose: jacking, handUp: false },
     )
     const under = lift > 0.5
     if (down < 1) {
@@ -249,9 +259,9 @@ export function stopAt(t: number, plan: PitPlan): StopFrame {
     }
     for (const side of [-1, 1]) {
       const steady = slide(slide(at(0.05, side * 2.0), at(0.05, side * 1.35), span(t, -0.05, 0.12)), at(0.05, side * 2.0), down)
-      crew.push({ id: `stabiliser ${side}`, at: steady, facing: center, kneeling: false, handUp: false })
+      crew.push({ id: `stabiliser ${side}`, at: steady, facing: center, pose: t > -0.05 && down < 0.5 ? "brace" : "stand", handUp: false })
     }
-    crew.push({ id: "release", at: at(5.0, -3.25), facing: center, kneeling: false, handUp: false })
+    crew.push({ id: "release", at: at(5.2, -3.0), facing: center, pose: "stand", handUp: false })
   }
 
   return { carX: car, lift, tyres, crew, guns, jacks, light: plan.fullCrew ? (t >= plan.green ? 1 : 0) : null }

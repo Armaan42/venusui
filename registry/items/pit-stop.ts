@@ -17,7 +17,7 @@ export default defineItem({
       path: `registry/default/blocks/pit-stop/components/pit-stop${part}.tsx`,
       type: "registry:component" as const,
     })),
-    ...["-scene", "-world", "-data"].map((part) => ({
+    ...["-scene", "-world", "-models", "-data"].map((part) => ({
       path: `registry/default/blocks/pit-stop/components/pit-stop${part}.ts`,
       type: "registry:component" as const,
     })),
@@ -31,7 +31,7 @@ export default defineItem({
       },
     ],
     extends:
-      "`pit-stop.tsx` holds the page: the header, the story and the footer. The timings and where everyone is at each moment are in `pit-stop-scene.ts`; `pit-stop-world.ts` builds and lights the 3D pit box with three.js and moves the camera; the corner you work is `pit-stop-wheel.tsx`.",
+      "`pit-stop.tsx` holds the page: the header, the story and the footer. The timings and where everyone is at each moment are in `pit-stop-scene.ts`; `pit-stop-models.ts` builds the car, tyres, crew and wheel guns from simple shapes; `pit-stop-world.ts` lays out the pit lane and garage, lights it, moves the camera and renders with ambient occlusion and bloom, stepping them down on a slow device; the corner you work is `pit-stop-wheel.tsx`.",
     requirements: [
       "VenusUI `scroll-story`, and `three`, which the CLI installs, with `@types/three` as a dev dependency.",
       "A browser with WebGL. Without it the story still reads in words, with the clock.",
@@ -42,7 +42,7 @@ export default defineItem({
       "The words live in `pit-stop-data.ts`: the team, the lines of the story and the stop itself. Each line is pinned to a second of the stop, so it stays in place if you change the timings.",
       "Each wheel has its own timings in `wheels`: when the gun undoes the nut, when the old wheel comes off, when the new one is on and when the gunner's hand goes up. The jacks and the release light are in `stop`.",
       "The scroll slows to a sixth of the speed while the car is stopped; change `weight` in `pit-stop-scene.ts` for more or less.",
-      "The camera's path is `STORY_KEYS` in `pit-stop-world.ts`: a position and a point to look at for moments of the stop. The car is built from simple shapes in `buildCar`, and its colours are in `materials`.",
+      "The camera's path is `STORY_KEYS` in `pit-stop-world.ts`: a position and a point to look at for moments of the stop. The car is `buildCar` in `pit-stop-models.ts`, its livery is the `twoTone` paint, and every colour is in `materials`. Crew poses are joint angles in `POSES`.",
       "The game's timings are in `yourCorner`: the window the car stops in, how long the old nut takes to come off, the wheel swap, and how long you can wait before the stop is called off.",
       "The page's palette is in `palette`: asphalt `#101214`, paint `#eef0ee` for text, grey `#969b9e`, and one accent, green `#3ddc97`, for new tyres, hands up, the release light, the driver's helmet and the car's fin.",
       "Vireo Racing and its crew are made up, and the email uses the reserved `.example` domain.",
